@@ -5,7 +5,6 @@
   const Evaluator = window.BetEvaluator;
 
   const LEAGUE_TR = {
-    canli_test: 'Güney Kore Play-Off (Canlı)',
     superlig: 'Trendyol Süper Lig',
     '1lig': 'Türkiye 1. Lig',
     pl: 'İngiltere Premier Lig',
@@ -641,6 +640,19 @@
     const stake = Number(state.stake) || 0;
     document.getElementById('couponTotalOdd').textContent = totalOdd.toFixed(2);
     document.getElementById('couponPayout').textContent = `${(totalOdd * stake).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
+
+    // Mobil alt sabit kupon çubuğunu güncelle
+    const mcbTitle = document.getElementById('mcbTitle');
+    const mcbOdd = document.getElementById('mcbOdd');
+    const mcbStatus = document.getElementById('mcbStatus');
+    if (mcbTitle && mcbOdd && mcbStatus) {
+      const presetObj = PRESET_COUPONS.find(c => c.id === state.activeCoupon);
+      mcbTitle.textContent = state.activeCoupon === 'custom'
+        ? `Kuponum (${legs.length} Maç)`
+        : (presetObj ? presetObj.name : 'Canlı Kupon');
+      mcbOdd.textContent = totalOdd.toFixed(2);
+      mcbStatus.textContent = badgeEl.textContent;
+    }
   }
 
   function renderAll() {
@@ -725,6 +737,21 @@
 
   document.getElementById('statsModalClose').addEventListener('click', closeStatsModal);
   document.getElementById('statsBackdrop').addEventListener('click', closeStatsModal);
+
+  // Mobil Alt Kupon Çekmecesi aç/kapa
+  const couponDrawer = document.getElementById('couponDrawer');
+  const couponBackdrop = document.getElementById('couponBackdrop');
+  function openCouponDrawer() {
+    couponDrawer?.classList.add('open');
+    couponBackdrop?.classList.add('open');
+  }
+  function closeCouponDrawer() {
+    couponDrawer?.classList.remove('open');
+    couponBackdrop?.classList.remove('open');
+  }
+  document.getElementById('btnOpenCoupon')?.addEventListener('click', openCouponDrawer);
+  document.getElementById('btnCloseCoupon')?.addEventListener('click', closeCouponDrawer);
+  couponBackdrop?.addEventListener('click', closeCouponDrawer);
 
   // Başlat — Her 8 saniyede bir tamamen otomatik canlı senkronizasyon
   renderAll();

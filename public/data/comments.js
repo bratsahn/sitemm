@@ -1,5 +1,6 @@
-// 28 Maçın Tamamı İçin Özel Türkçe Maç Yorumları
+// 29 Maçın Tamamı İçin Özel Türkçe Maç Yorumları
 window.MATCH_COMMENTS = {
+  98: "WS Wanderers ilk yarıda %71 topla oynama, 338 pas (%83 isabet) ve 18 rakip ceza sahası buluşmasıyla oyunu tek kaleye çevirdi. Perth Glory 2 sarı kartla zor ayakta kaldı. İkinci yarıda ev sahibinin kilidi açıp kazanması (MS 1 · 1.60) ve ilk yarıda 7 olan kornerin 9.5 üstüne çıkması çok güçlü.",
   99: "Daegu deplasmanda erken bulduğu golle skor avantajını eline aldı ancak Seoul E-Land topla oynama üstünlüğünü kurup baskıyı artırıyor. İkinci yarıda ev sahibinin beraberlik için risk almasıyla hem karşılıklı gol hem de 2.5 üst ihtimali oldukça yüksek.",
   23: "Düşme hattındaki iki takım da 13 maçta sadece 10'ar gol atarak ligin en kısır hücum hatlarına sahip. Konyaspor'da stoper hattındaki eksikler nedeniyle kontrollü ve temkinli bir oyun bekleniyor; ilk yarı dengesi ve 2.5 alt öne çıkıyor.",
   24: "Amedspor 13 maçta 30 golle ligin en üretken takımlarından biri ve Diyarbakır'da seyirci baskısıyla çok hızlı başlıyor. Cezasını tamamlayan Samuel Ballet'nin dönüşüyle ev sahibinin en az 2 gol bulması çok güçlü ihtimal.",

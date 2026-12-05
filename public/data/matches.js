@@ -1,9 +1,42 @@
-// 5 Aralık 2026 - 28 Maçlık Tam Veri Seti (27 Günün Maçı + 1 Canlı Test Maçı: Seoul E-Land vs Daegu)
+// 5 Aralık 2026 - 29 Maçlık Tam Veri Seti (27 Günün Maçı + 2 Canlı Maç)
 window.MATCHES_DATA = [
-  // ==================== CANLI TEST MAÇI ====================
+  // ==================== CANLI MAÇLAR ====================
+  {
+    id: 98,
+    league: "Avustralya A-Lig (Canlı)",
+    leagueKey: "canli_test",
+    country: "Avustralya",
+    time: "11:35",
+    home: "WS Wanderers",
+    away: "Perth Glory",
+    aliasesHome: ["ws wanderers", "western sydney", "western sydney wanderers", "western sydney wanderers fc"],
+    aliasesAway: ["perth glory", "perth"],
+    standings: "Avustralya A-Lig — Canlı Takip (Devre Arası: %71 Topla Oynama, 8-5 Şut, 7 Korner)",
+    injuries: "WS Wanderers ilk yarıda 18 kez rakip ceza sahasında topla buluştu ve 5 şutu savunmadan döndü; Perth Glory 2 sarı kartla zorlanıyor.",
+    trap: false,
+    featured: "CANLI MAÇ",
+    odds: {
+      ms: { "1": 1.60, "0": 2.65, "2": 4.47 },
+      cs: { "1-0": 1.12, "0-2": 2.05 },
+      ou: { "1.5Ü": 1.47, "2.5A": 1.38, "2.5Ü": 2.60 },
+      kg: { "Var": 2.40, "Yok": 1.23 },
+      iy: null,
+      handikap: null,
+      combo: null,
+      teamGoals: { "Ev 0.5Ü": 1.28, "Dep 0.5Ü": 1.95 },
+      iyms: null,
+      korner: { "9.5Ü": 1.45 },
+      kart: null
+    },
+    picks: [
+      { label: "MS 1", odd: 1.60, rule: "MS_1", primary: true },
+      { label: "1.5 Üst", odd: 1.47, rule: "OU_15_U", primary: false },
+      { label: "9.5 Korner Üst", odd: 1.45, rule: "KORNER_95_U", primary: false }
+    ]
+  },
   {
     id: 99,
-    league: "K League Play-Off (Canlı)",
+    league: "Güney Kore Play-Off (Canlı)",
     leagueKey: "canli_test",
     country: "Güney Kore",
     time: "10:30",

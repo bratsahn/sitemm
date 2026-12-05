@@ -2,7 +2,8 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d12" />
   <title>İddaa Canlı Takip — 5 Aralık 2026</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,14 +17,14 @@
         <div class="brand-mark">CANLI</div>
         <div>
           <h1>İddaa Canlı Takip</h1>
-          <p class="subtitle">5 Aralık 2026 Cumartesi &middot; 28 Maç &middot; Detaylı (+) Oranlar ve Maç Yorumları</p>
+          <p class="subtitle">5 Aralık 2026 &middot; 29 Maç &middot; Detaylı (+) Oranlar</p>
         </div>
       </div>
 
       <div class="sync-controls">
         <div id="syncBadge" class="sync-badge sync-loading">
           <span class="dot"></span>
-          <span id="syncText">Canlı veriler bağlanıyor...</span>
+          <span id="syncText">Canlı akış bağlanıyor...</span>
         </div>
       </div>
     </div>
@@ -32,15 +33,15 @@
   <section class="kpi-strip">
     <div class="kpi-grid">
       <div class="kpi-card">
-        <span class="kpi-label">Toplam Ana Tahmin</span>
-        <strong id="kpiTotal" class="kpi-value">28</strong>
+        <span class="kpi-label">Ana Tahmin</span>
+        <strong id="kpiTotal" class="kpi-value">29</strong>
       </div>
       <div class="kpi-card kpi-won">
-        <span class="kpi-label">Tuttu (Kesin)</span>
+        <span class="kpi-label">Tuttu</span>
         <strong id="kpiWon" class="kpi-value">0</strong>
       </div>
       <div class="kpi-card kpi-live">
-        <span class="kpi-label">Canlıda Tutuyor</span>
+        <span class="kpi-label">Tutuyor</span>
         <strong id="kpiWinning" class="kpi-value">0</strong>
       </div>
       <div class="kpi-card kpi-lost">
@@ -48,30 +49,30 @@
         <strong id="kpiLost" class="kpi-value">0</strong>
       </div>
       <div class="kpi-card kpi-rate">
-        <span class="kpi-label">Canlı Başarı Oranı</span>
+        <span class="kpi-label">Başarı</span>
         <strong id="kpiRate" class="kpi-value">—</strong>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">Canlı Eşleşme</span>
-        <strong id="kpiMatched" class="kpi-value">0 / 28</strong>
+        <span class="kpi-label">Eşleşme</span>
+        <strong id="kpiMatched" class="kpi-value">0 / 29</strong>
       </div>
     </div>
   </section>
 
   <main class="layout">
     <div class="content-col">
-      <!-- Filtre Çubuğu -->
+      <!-- Yatay Kaydırılabilir Mobil Lig Sekmeleri & Filtreler -->
       <div class="filters-bar">
         <div class="league-tabs" id="leagueTabs">
-          <button class="tab active" data-league="all">Tümü (28)</button>
-          <button class="tab" data-league="canli_test">Canlı Maç (1)</button>
+          <button class="tab active" data-league="all">Tümü (29)</button>
+          <button class="tab tab-live" data-league="canli_test">Canlı Maçlar (2)</button>
           <button class="tab" data-league="superlig">Süper Lig (3)</button>
           <button class="tab" data-league="1lig">1. Lig (2)</button>
-          <button class="tab" data-league="pl">İngiltere Premier Lig (7)</button>
-          <button class="tab" data-league="ligue1">Fransa Ligue 1 (5)</button>
-          <button class="tab" data-league="seriea">İtalya Serie A (3)</button>
-          <button class="tab" data-league="laliga">İspanya La Liga (4)</button>
-          <button class="tab" data-league="portugal">Portekiz Premier Lig (3)</button>
+          <button class="tab" data-league="pl">Premier Lig (7)</button>
+          <button class="tab" data-league="ligue1">Ligue 1 (5)</button>
+          <button class="tab" data-league="seriea">Serie A (3)</button>
+          <button class="tab" data-league="laliga">La Liga (4)</button>
+          <button class="tab" data-league="portugal">Portekiz (3)</button>
         </div>
 
         <div class="status-filters">
@@ -90,12 +91,17 @@
       <div id="matchesContainer" class="matches-list"></div>
     </div>
 
-    <!-- Sağ Panel: Canlı Kupon Takibi -->
-    <aside class="coupon-col">
+    <!-- Sağ Panel (Masaüstü) / Alt Çekmece (Mobil): Canlı Kupon Takibi -->
+    <div id="couponBackdrop" class="coupon-backdrop"></div>
+    <aside id="couponDrawer" class="coupon-col">
       <div class="coupon-panel">
+        <div class="sheet-handle"></div>
         <div class="coupon-header">
-          <h2>Canlı Kupon Takibi</h2>
-          <span id="couponStatusBadge" class="status-pill status-pending">BEKLİYOR</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <h2>Canlı Kupon Takibi</h2>
+            <span id="couponStatusBadge" class="status-pill status-pending">BEKLİYOR</span>
+          </div>
+          <button id="btnCloseCoupon" class="icon-btn mobile-only" title="Kapat">&times;</button>
         </div>
 
         <div class="coupon-selector" id="couponSelector">
@@ -127,10 +133,24 @@
     </aside>
   </main>
 
+  <!-- Mobil Sabit Alt Kupon Çubuğu -->
+  <div id="mobileCouponBar" class="mobile-coupon-bar">
+    <div class="mcb-left">
+      <span id="mcbTitle" class="mcb-title">Banko (+) Kuponu</span>
+      <div class="mcb-meta">
+        <span>Oran: <strong id="mcbOdd" class="mono">1.00</strong></span>
+        <span>&middot;</span>
+        <span id="mcbStatus" class="mcb-status">Bekliyor</span>
+      </div>
+    </div>
+    <button id="btnOpenCoupon" class="btn btn-primary mcb-btn">Kuponu Aç</button>
+  </div>
+
   <!-- Canlı Maç İstatistikleri & Yorum Penceresi -->
   <div id="statsModal" class="modal hidden">
     <div class="modal-backdrop" id="statsBackdrop"></div>
     <div class="modal-box modal-box-lg">
+      <div class="sheet-handle"></div>
       <div class="modal-header">
         <div>
           <h3 id="statsModalTitle">Maç İstatistikleri</h3>

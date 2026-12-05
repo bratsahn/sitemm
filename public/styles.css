@@ -1,27 +1,30 @@
 :root {
-  --bg: #0b0f14;
-  --surface: #121821;
-  --surface-2: #18202c;
-  --surface-hover: #1e2837;
-  --border: #253041;
-  --text: #e6edf3;
-  --text-muted: #8b9bb0;
+  --bg: #090d12;
+  --surface: #111822;
+  --surface-2: #17202e;
+  --surface-hover: #1d2839;
+  --border: #233043;
+  --border-soft: rgba(255, 255, 255, 0.06);
+  --text: #f1f5f9;
+  --text-muted: #8b9bb4;
   --accent: #38bdf8;
   --won: #10b981;
-  --won-bg: rgba(16, 185, 129, 0.14);
+  --won-bg: rgba(16, 185, 129, 0.15);
   --winning: #34d399;
-  --winning-bg: rgba(52, 211, 153, 0.12);
+  --winning-bg: rgba(52, 211, 153, 0.13);
   --lost: #ef4444;
-  --lost-bg: rgba(239, 68, 68, 0.14);
+  --lost-bg: rgba(239, 68, 68, 0.15);
   --live: #f59e0b;
-  --live-bg: rgba(245, 158, 11, 0.15);
-  --trap: #f97316;
-  --radius: 10px;
+  --live-bg: rgba(245, 158, 11, 0.16);
+  --trap: #fb923c;
+  --radius: 12px;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
-body {
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background: var(--bg);
   color: var(--text);
@@ -34,9 +37,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Topbar */
+.mobile-only { display: none; }
+.hidden { display: none !important; }
+
+/* Üst Bar */
 .topbar {
-  background: var(--surface);
+  background: rgba(17, 24, 34, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
@@ -44,96 +52,89 @@ body {
 }
 
 .topbar-inner {
-  max-width: 1440px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 14px 20px;
+  padding: 12px 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
+  min-width: 0;
 }
 
 .brand-mark {
   background: var(--won);
   color: #052e16;
   font-weight: 800;
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: 7px;
+  flex-shrink: 0;
 }
 
 .brand h1 {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 800;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .subtitle {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
-}
-
-.sync-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sync-badge {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
   padding: 6px 11px;
   border-radius: 999px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .sync-badge .dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .sync-badge.sync-ok .dot { background: var(--won); }
-.sync-badge.sync-ok { color: var(--won); border-color: rgba(16, 185, 129, 0.35); }
+.sync-badge.sync-ok { color: var(--won); border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.08); }
 .sync-badge.sync-warn .dot { background: var(--live); }
 .sync-badge.sync-warn { color: var(--live); border-color: rgba(245, 158, 11, 0.35); }
 
-/* Buttons */
+/* Butonlar */
 .btn {
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 7px 13px;
-  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 9px 15px;
+  border-radius: 8px;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.btn-primary { background: var(--won); color: #052e16; }
+.btn-primary { background: var(--won); color: #042f1c; }
 .btn-primary:hover { background: #34d399; }
-
-.btn-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
-.btn-secondary:hover { background: var(--surface-hover); }
-
-.btn-outline { background: transparent; color: var(--accent); border-color: rgba(56, 189, 248, 0.4); }
-.btn-outline:hover { background: rgba(56, 189, 248, 0.1); }
-.btn-outline.active { background: var(--live-bg); color: var(--live); border-color: var(--live); }
 
 .btn-danger-ghost {
   width: 100%;
@@ -144,27 +145,27 @@ body {
 }
 .btn-danger-ghost:hover { background: var(--lost-bg); }
 
-/* KPI Strip */
+/* KPI Bandı */
 .kpi-strip {
-  max-width: 1440px;
-  margin: 16px auto 0;
-  padding: 0 20px;
+  max-width: 1400px;
+  margin: 14px auto 0;
+  padding: 0 18px;
 }
 
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
+  gap: 8px;
 }
 
 .kpi-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 14px;
+  border-radius: 10px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .kpi-label {
@@ -175,7 +176,7 @@ body {
 
 .kpi-value {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 700;
 }
 
@@ -184,18 +185,18 @@ body {
 .kpi-lost .kpi-value { color: var(--lost); }
 .kpi-rate .kpi-value { color: var(--accent); }
 
-/* Main Layout */
+/* Ana Yerleşim */
 .layout {
-  max-width: 1440px;
-  margin: 16px auto 48px;
-  padding: 0 20px;
+  max-width: 1400px;
+  margin: 14px auto 56px;
+  padding: 0 18px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 365px;
+  gap: 18px;
   align-items: start;
 }
 
-/* Filters */
+/* Filtreler & Yatay Kaydırılabilir Lig Sekmeleri */
 .filters-bar {
   display: flex;
   flex-direction: column;
@@ -205,45 +206,56 @@ body {
 
 .league-tabs {
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 7px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+
+.league-tabs::-webkit-scrollbar { display: none; }
 
 .tab {
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
-  padding: 7px 12px;
-  border-radius: 8px;
+  padding: 8px 13px;
+  border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text-muted);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.15s;
 }
 
 .tab:hover { color: var(--text); border-color: #3a4a63; }
 .tab.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+.tab.tab-live { border-color: rgba(245, 158, 11, 0.45); color: var(--live); }
+.tab.tab-live.active { background: var(--live); color: #1c1000; border-color: var(--live); }
 
 .status-filters {
-  display: flex;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
 }
 
 .search-input, .select-input {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 13px;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13.5px;
   font-family: inherit;
+  min-height: 42px;
 }
 
-.search-input { flex: 1; }
 .search-input:focus, .select-input:focus { outline: none; border-color: var(--accent); }
 
-/* Match Card */
+/* Maç Kartı */
 .matches-list {
   display: flex;
   flex-direction: column;
@@ -258,64 +270,60 @@ body {
   transition: border-color 0.15s;
 }
 
-.match-card.card-won { border-left: 3px solid var(--won); }
-.match-card.card-winning { border-left: 3px solid var(--winning); }
-.match-card.card-lost { border-left: 3px solid var(--lost); }
-.match-card.card-trap { border-color: rgba(249, 115, 22, 0.45); }
+.match-card.card-won { border-left: 4px solid var(--won); }
+.match-card.card-winning { border-left: 4px solid var(--winning); }
+.match-card.card-lost { border-left: 4px solid var(--lost); }
+.match-card.card-trap { border-color: rgba(251, 146, 60, 0.45); }
 
 .match-head {
-  padding: 10px 16px;
+  padding: 10px 14px;
   background: rgba(255, 255, 255, 0.02);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-soft);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .match-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 12px;
   color: var(--text-muted);
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .league-tag {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
 }
 
 .badge-featured {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.04em;
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: 5px;
   background: rgba(56, 189, 248, 0.16);
   color: var(--accent);
 }
 
 .badge-trap {
-  background: rgba(249, 115, 22, 0.18);
+  background: rgba(251, 146, 60, 0.18);
   color: var(--trap);
-}
-
-.match-live-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 .minute-pill {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
   background: var(--surface-2);
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .minute-pill.is-live {
@@ -329,10 +337,10 @@ body {
 }
 
 .match-body {
-  padding: 14px 16px;
+  padding: 13px 14px;
   display: grid;
-  grid-template-columns: 1.2fr 1.5fr;
-  gap: 16px;
+  grid-template-columns: 1.15fr 1.45fr;
+  gap: 14px;
   align-items: center;
 }
 
@@ -341,188 +349,51 @@ body {
   flex-direction: column;
   gap: 8px;
   cursor: pointer;
-  padding: 6px 8px;
+  padding: 8px 10px;
   margin: -6px -8px;
-  border-radius: 8px;
+  border-radius: 10px;
   transition: background 0.15s;
 }
 
-.scoreboard:hover {
-  background: var(--surface-hover);
-}
-
-.scoreboard-hint {
-  font-size: 11px;
-  color: var(--accent);
-  font-weight: 500;
-  margin-top: 2px;
-}
-
-.modal-box-lg {
-  max-width: 560px;
-  max-height: 88vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.modal-sub {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.stats-modal-body {
-  overflow-y: auto;
-  max-height: 72vh;
-}
-
-.stats-score-banner {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.stats-team {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.stats-team.away { text-align: right; }
-
-.stats-center {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.stats-big-score {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 24px;
-  font-weight: 800;
-}
-
-.stats-content {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.stat-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.stat-labels {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-}
-
-.stat-val {
-  font-family: 'JetBrains Mono', monospace;
-  font-weight: 700;
-  min-width: 44px;
-}
-
-.stat-val.away { text-align: right; }
-.stat-name { color: var(--text-muted); font-weight: 500; }
-
-.stat-bar-track {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  height: 6px;
-}
-
-.stat-bar-left, .stat-bar-right {
-  background: var(--surface-2);
-  border-radius: 3px;
-  overflow: hidden;
-  display: flex;
-}
-
-.stat-bar-left { justify-content: flex-end; }
-.stat-bar-right { justify-content: flex-start; }
-
-.stat-fill-home { background: var(--accent); height: 100%; border-radius: 3px; }
-.stat-fill-away { background: var(--won); height: 100%; border-radius: 3px; }
-
-.match-comment {
-  padding: 10px 16px;
-  border-top: 1px solid var(--border);
-  background: rgba(56, 189, 248, 0.04);
-  font-size: 12.5px;
-  color: #cbd5e1;
-  line-height: 1.5;
-}
-
-.match-comment-label {
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-right: 6px;
-}
-
-.comment-box {
-  padding: 10px 12px;
-  background: rgba(56, 189, 248, 0.07);
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 8px;
-  font-size: 12.5px;
-  color: #e2e8f0;
-  line-height: 1.5;
-}
-
-.comment-box strong {
-  color: var(--accent);
-  display: block;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 4px;
-}
+.scoreboard:hover { background: var(--surface-hover); }
 
 .team-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .team-name {
   font-size: 15px;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .team-score {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 18px;
-  font-weight: 700;
-  min-width: 24px;
+  font-size: 19px;
+  font-weight: 800;
+  min-width: 26px;
   text-align: right;
 }
 
 .live-substats {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
   font-size: 11px;
   color: var(--text-muted);
   font-family: 'JetBrains Mono', monospace;
 }
 
-/* Picks Grid */
+.scoreboard-hint {
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Tahmin Satırları */
 .picks-grid {
   display: flex;
   flex-direction: column;
@@ -533,48 +404,49 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: 7px;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   cursor: pointer;
+  min-height: 40px;
   transition: border-color 0.15s, background 0.15s;
 }
 
-.pick-row:hover {
-  border-color: var(--accent);
-  background: var(--surface-hover);
-}
-
-.pick-row.is-primary {
-  border-color: rgba(56, 189, 248, 0.35);
-}
+.pick-row:hover { border-color: var(--accent); background: var(--surface-hover); }
+.pick-row.is-primary { border-color: rgba(56, 189, 248, 0.38); }
 
 .pick-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  min-width: 0;
 }
 
 .pick-tag {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 800;
   padding: 2px 5px;
   border-radius: 4px;
-  background: rgba(56, 189, 248, 0.15);
+  background: rgba(56, 189, 248, 0.16);
   color: var(--accent);
+  flex-shrink: 0;
 }
 
 .pick-label {
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pick-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  flex-shrink: 0;
 }
 
 .odd-val {
@@ -584,13 +456,13 @@ body {
   color: var(--text);
 }
 
-/* Status Pills */
+/* Durum Rozetleri */
 .status-pill {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.04em;
   padding: 3px 7px;
-  border-radius: 4px;
+  border-radius: 5px;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -601,30 +473,51 @@ body {
 .status-lost { background: var(--lost-bg); color: var(--lost); }
 .status-losing { background: var(--lost-bg); color: #fca5a5; }
 
-/* Card Footer & Expandable Details */
+/* Maç Yorumu */
+.match-comment {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border-soft);
+  background: rgba(56, 189, 248, 0.035);
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.match-comment-label {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-right: 6px;
+}
+
+/* Kart Altı & Detay Çekmecesi */
 .match-foot {
-  padding: 9px 16px;
-  border-top: 1px solid var(--border);
+  padding: 10px 14px;
+  border-top: 1px solid var(--border-soft);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 12px;
+  gap: 10px;
+  font-size: 11.5px;
   color: var(--text-muted);
   flex-wrap: wrap;
 }
 
 .foot-actions {
   display: flex;
-  gap: 8px;
+  gap: 7px;
+  flex-shrink: 0;
 }
 
 .btn-xs {
   font-family: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  padding: 4px 9px;
-  border-radius: 6px;
+  padding: 6px 11px;
+  border-radius: 7px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text);
@@ -633,9 +526,9 @@ body {
 .btn-xs:hover { border-color: var(--accent); color: var(--accent); }
 
 .details-drawer {
-  padding: 14px 16px;
+  padding: 13px 14px;
   border-top: 1px solid var(--border);
-  background: #0e131b;
+  background: #0c1118;
   display: none;
 }
 
@@ -645,9 +538,9 @@ body {
   font-size: 12px;
   color: var(--text-muted);
   margin-bottom: 12px;
-  padding: 8px 10px;
+  padding: 9px 11px;
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: 8px;
   border: 1px solid var(--border);
 }
 
@@ -655,19 +548,19 @@ body {
 
 .markets-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
 }
 
 .market-box {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 8px 10px;
+  border-radius: 8px;
+  padding: 9px 10px;
 }
 
 .market-title {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--text-muted);
   margin-bottom: 6px;
@@ -683,9 +576,9 @@ body {
 
 .odd-chip {
   font-family: inherit;
-  font-size: 11px;
-  padding: 4px 7px;
-  border-radius: 5px;
+  font-size: 11.5px;
+  padding: 6px 8px;
+  border-radius: 6px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text);
@@ -698,44 +591,44 @@ body {
 .odd-chip:hover { border-color: var(--accent); }
 .odd-chip span { font-family: 'JetBrains Mono', monospace; color: var(--accent); font-weight: 700; }
 
-/* Coupon Sidebar */
+/* Kupon Paneli (Masaüstü Sticky) */
+.coupon-backdrop { display: none; }
+.sheet-handle { display: none; }
+
 .coupon-panel {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   position: sticky;
-  top: 76px;
+  top: 74px;
   overflow: hidden;
 }
 
 .coupon-header {
-  padding: 14px 16px;
+  padding: 13px 15px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.coupon-header h2 {
-  font-size: 15px;
-  font-weight: 700;
-}
+.coupon-header h2 { font-size: 15px; font-weight: 700; }
 
 .coupon-selector {
   padding: 10px 12px;
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
   border-bottom: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.015);
 }
 
 .coupon-tab {
   font-family: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  padding: 5px 8px;
-  border-radius: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text-muted);
@@ -753,13 +646,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 420px;
+  max-height: 400px;
   overflow-y: auto;
 }
 
 .coupon-leg {
   padding: 9px 10px;
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   display: flex;
@@ -794,13 +687,13 @@ body {
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 14px;
+  font-size: 16px;
   padding: 0 4px;
 }
 .leg-remove:hover { color: var(--lost); }
 
 .coupon-footer {
-  padding: 14px 16px;
+  padding: 13px 15px;
   border-top: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.02);
 }
@@ -810,27 +703,28 @@ body {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 10px;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-muted);
 }
 
 .stake-row input {
-  width: 100px;
+  width: 105px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 6px;
-  padding: 5px 8px;
+  border-radius: 7px;
+  padding: 6px 9px;
   text-align: right;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 700;
+  font-size: 13px;
 }
 
 .summary-row {
   display: flex;
   justify-content: space-between;
   font-size: 13px;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   color: var(--text-muted);
 }
 
@@ -841,98 +735,336 @@ body {
 
 .empty-state {
   text-align: center;
-  padding: 24px 12px;
-  font-size: 12px;
+  padding: 22px 12px;
+  font-size: 12.5px;
   color: var(--text-muted);
 }
 
-/* Modal */
+/* Mobil Alt Sabit Kupon Çubuğu (Masaüstünde gizli) */
+.mobile-coupon-bar { display: none; }
+
+/* İstatistik Modalı */
 .modal {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 120;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 16px;
 }
-
-.hidden { display: none !important; }
 
 .modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(0, 0, 0, 0.76);
 }
 
 .modal-box {
   position: relative;
   width: 100%;
-  max-width: 420px;
+  max-width: 560px;
+  max-height: 88vh;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
-.modal-header, .modal-footer {
+.modal-header {
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
 }
 
-.modal-footer {
-  border-bottom: none;
-  border-top: 1px solid var(--border);
-  justify-content: flex-end;
-  gap: 8px;
-}
+.modal-sub { font-size: 11px; color: var(--text-muted); }
 
 .icon-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: 20px;
-  cursor: pointer;
-}
-
-.modal-body {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.modal-body label {
-  display: block;
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-}
-
-.modal-body input, .modal-body select {
-  width: 100%;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 6px;
-  padding: 7px 9px;
-  font-family: inherit;
-  font-size: 13px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.inline-pair { display: flex; align-items: center; gap: 6px; }
+.modal-body {
+  padding: 14px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
 
+.stats-score-banner {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.stats-team { font-size: 14px; font-weight: 700; }
+.stats-team.away { text-align: right; }
+
+.stats-center {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.stats-big-score {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.comment-box {
+  padding: 11px 13px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 9px;
+  font-size: 12.5px;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+
+.comment-box strong {
+  color: var(--accent);
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.stats-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stat-row { display: flex; flex-direction: column; gap: 4px; }
+
+.stat-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+.stat-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  min-width: 44px;
+}
+
+.stat-val.away { text-align: right; }
+.stat-name { color: var(--text-muted); font-weight: 500; text-align: center; }
+
+.stat-bar-track {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  height: 6px;
+}
+
+.stat-bar-left, .stat-bar-right {
+  background: var(--surface-2);
+  border-radius: 3px;
+  overflow: hidden;
+  display: flex;
+}
+
+.stat-bar-left { justify-content: flex-end; }
+.stat-bar-right { justify-content: flex-start; }
+
+.stat-fill-home { background: var(--accent); height: 100%; border-radius: 3px; }
+.stat-fill-away { background: var(--won); height: 100%; border-radius: 3px; }
+
+/* ==================== MOBİL & TABLET UYUMU (<= 1024px) ==================== */
 @media (max-width: 1024px) {
-  .layout { grid-template-columns: 1fr; }
-  .coupon-panel { position: static; }
+  .mobile-only { display: inline-flex; }
+
+  .layout {
+    grid-template-columns: 1fr;
+    margin-bottom: 92px; /* Alt sabit kupon çubuğu için boşluk */
+  }
+
   .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+
+  /* Kupon Paneli mobilde alttan açılan Bottom Sheet olur */
+  .coupon-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    z-index: 89;
+    display: none;
+  }
+  .coupon-backdrop.open { display: block; }
+
+  .coupon-col {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    transform: translateY(105%);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .coupon-col.open { transform: translateY(0); }
+
+  .coupon-panel {
+    position: static;
+    border-radius: 18px 18px 0 0;
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .coupon-legs { max-height: 44vh; }
+
+  .sheet-handle {
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: #334155;
+    margin: 9px auto 2px;
+  }
+
+  /* Sabit Mobil Alt Kupon Barı */
+  .mobile-coupon-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    background: rgba(17, 24, 34, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .mcb-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .mcb-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mcb-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .mcb-meta strong { color: var(--won); }
+  .mcb-status { font-weight: 600; color: var(--accent); }
+  .mcb-btn { flex-shrink: 0; padding: 10px 16px; }
 }
 
+/* ==================== TELEFON EKRANI (<= 640px) ==================== */
 @media (max-width: 640px) {
-  .match-body { grid-template-columns: 1fr; }
-  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .topbar-inner {
+    padding: 10px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .sync-badge {
+    width: 100%;
+    justify-content: center;
+    font-size: 11px;
+  }
+
+  .kpi-strip { padding: 0 12px; margin-top: 10px; }
+  .kpi-grid { gap: 6px; }
+  .kpi-card { padding: 8px 10px; }
+  .kpi-value { font-size: 16px; }
+  .kpi-label { font-size: 10px; }
+
+  .layout { padding: 0 12px; margin-top: 12px; }
+
+  .status-filters { grid-template-columns: 1fr; }
+
+  .match-body {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .scoreboard {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--border-soft);
+    margin: 0;
+    padding: 10px 12px;
+  }
+
+  .team-name { font-size: 15px; }
+  .team-score { font-size: 20px; }
+
+  .match-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .foot-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .btn-xs { text-align: center; padding: 9px 10px; }
+
+  /* İstatistik Modalı telefonda alttan tam genişlikte açılır */
+  .modal {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-box {
+    max-width: 100%;
+    max-height: 90vh;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .stats-big-score { font-size: 21px; }
+  .stats-team { font-size: 13px; }
 }

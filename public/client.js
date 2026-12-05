@@ -138,6 +138,35 @@
     }
   }
 
+  function loadLockedLivePicks() {
+    try {
+      const raw = localStorage.getItem(`iddaa_locked_live_picks_${TODAY_STR}`);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveLockedLivePicks(map) {
+    try {
+      localStorage.setItem(`iddaa_locked_live_picks_${TODAY_STR}`, JSON.stringify(map));
+    } catch {}
+  }
+
+  const lockedLivePicksMap = loadLockedLivePicks();
+
+  // Daha önce mevcut maçlara eklenmiş kilitli canlı önerileri geri yükle
+  for (const [mIdStr, extraPicks] of Object.entries(lockedLivePicksMap)) {
+    const target = MATCHES.find(x => x.id === Number(mIdStr));
+    if (target && Array.isArray(extraPicks)) {
+      for (const lp of extraPicks) {
+        if (!target.picks.some(p => p.rule === lp.rule)) {
+          target.picks.push(lp);
+        }
+      }
+    }
+  }
+
   async function syncAutoPicks() {
     try {
       const res = await fetch(`/api/auto-picks?date=${TODAY_STR}`);
@@ -146,28 +175,50 @@
 
       let added = 0;
       let lockedChanged = false;
+      let livePickChanged = false;
       for (const am of json.matches) {
-        const exists = MATCHES.some(existing =>
-          (teamMatches(am.home, existing.aliasesHome) && teamMatches(am.away, existing.aliasesAway)) ||
-          existing.id === am.id
+        const existing = MATCHES.find(x =>
+          (teamMatches(am.home, x.aliasesHome) && teamMatches(am.away, x.aliasesAway)) ||
+          x.id === am.id
         );
-        if (!exists) {
-          // İlk kez eklendiği andaki tahmin ve oranları kalıcı olarak kilitle!
-          const lockedCopy = lockedAutoMap[am.id] || am;
-          if (!lockedAutoMap[am.id]) {
-            lockedAutoMap[am.id] = lockedCopy;
-            lockedChanged = true;
+        if (existing) {
+          // Mevcut bir maç canlıdaysa ve canlı tarayıcı mantıklı bir canlı tahmin yakaladıysa karta ekle!
+          if (am.leagueKey === 'canli_test' && Array.isArray(am.picks) && am.picks.length > 0) {
+            const bestLive = am.picks[0];
+            if (!existing.picks.some(p => p.rule === bestLive.rule)) {
+              const lockedPick = {
+                label: bestLive.label,
+                odd: bestLive.odd,
+                rule: bestLive.rule,
+                primary: false,
+                isLivePick: true
+              };
+              existing.picks.push(lockedPick);
+              if (!lockedLivePicksMap[existing.id]) lockedLivePicksMap[existing.id] = [];
+              lockedLivePicksMap[existing.id].push(lockedPick);
+              livePickChanged = true;
+              added++;
+            }
           }
-          if (lockedCopy.leagueKey === 'canli_test') MATCHES.unshift(lockedCopy);
-          else MATCHES.push(lockedCopy);
-          if (lockedCopy.comment) COMMENTS[lockedCopy.id] = lockedCopy.comment;
-          added++;
+          continue;
         }
+
+        // Listede olmayan yeni seçkin maç -> ilk verildiği andaki oranla kilitleyip ekle
+        const lockedCopy = lockedAutoMap[am.id] || am;
+        if (!lockedAutoMap[am.id]) {
+          lockedAutoMap[am.id] = lockedCopy;
+          lockedChanged = true;
+        }
+        if (lockedCopy.leagueKey === 'canli_test') MATCHES.unshift(lockedCopy);
+        else MATCHES.push(lockedCopy);
+        if (lockedCopy.comment) COMMENTS[lockedCopy.id] = lockedCopy.comment;
+        added++;
       }
       if (lockedChanged) saveLockedAutoMatches(lockedAutoMap);
+      if (livePickChanged) saveLockedLivePicks(lockedLivePicksMap);
 
       const autoCount = MATCHES.filter(m => m.leagueKey === 'auto').length;
-      const liveCount = MATCHES.filter(m => m.leagueKey === 'canli_test').length;
+      const liveCount = MATCHES.filter(m => getEffectiveLive(m.id).status === 'inprogress' || m.leagueKey === 'canli_test').length;
       const tabAll = document.getElementById('tabAll');
       const tabLive = document.getElementById('tabLive');
       const tabAuto = document.getElementById('tabAuto');
@@ -481,6 +532,11 @@
       ? `%${Math.round(((won + winning) / evaluated) * 100)}`
       : '—';
     document.getElementById('kpiMatched').textContent = `${state.matchedCount} / ${MATCHES.length}`;
+    const tabLive = document.getElementById('tabLive');
+    if (tabLive) {
+      const liveCount = MATCHES.filter(m => getEffectiveLive(m.id).status === 'inprogress' || m.leagueKey === 'canli_test').length;
+      tabLive.textContent = `Canlı (${liveCount})`;
+    }
   }
 
   function renderMarketsDrawer(m) {
@@ -530,13 +586,17 @@
     const q = normalize(state.search);
 
     const filtered = MATCHES.filter(m => {
-      if (state.leagueFilter !== 'all' && m.leagueKey !== state.leagueFilter) return false;
+      const live = getEffectiveLive(m.id);
+      if (state.leagueFilter === 'canli_test') {
+        if (live.status !== 'inprogress' && m.leagueKey !== 'canli_test') return false;
+      } else if (state.leagueFilter !== 'all' && m.leagueKey !== state.leagueFilter) {
+        return false;
+      }
       const leagueName = LEAGUE_TR[m.leagueKey] || m.league;
       if (q) {
         const hay = normalize(`${m.home} ${m.away} ${leagueName}`);
         if (!hay.includes(q)) return false;
       }
-      const live = getEffectiveLive(m.id);
       const primary = m.picks.find(p => p.primary) || m.picks[0];
       const evalRes = Evaluator.evaluate(primary.rule, live);
 
@@ -619,7 +679,7 @@
         return `
           <div class="pick-row ${p.primary ? 'is-primary' : ''}" data-add-match="${m.id}" data-add-label="${p.label}" data-add-odd="${p.odd}" data-add-rule="${p.rule}" title="Kupona ekle">
             <div class="pick-left">
-              ${p.primary ? '<span class="pick-tag">Ana</span>' : ''}
+              ${p.primary ? '<span class="pick-tag">Ana</span>' : p.isLivePick ? '<span class="pick-tag" style="color:var(--accent)">Canlı</span>' : ''}
               <span class="pick-label">${p.label}</span>
             </div>
             <div class="pick-right">

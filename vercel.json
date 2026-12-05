@@ -1,4 +1,6 @@
 {
   "outputDirectory": "public",
-  "regions": ["fra1"]
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" }
+  ]
 }

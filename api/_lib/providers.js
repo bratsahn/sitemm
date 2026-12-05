@@ -1,0 +1,191 @@
+// Paylaşılan Canlı Veri Sağlayıcıları (Mackolik + ESPN + iddaa Canlı + Opta İstatistik)
+const ESPN_LEAGUES = ['eng.1', 'fra.1', 'ita.1', 'esp.1', 'por.1', 'tur.1', 'tur.2'];
+
+const HDR_MACKOLIK = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Accept': 'application/json, text/plain, */*',
+  'Referer': 'https://www.mackolik.com/'
+};
+
+function statusTr(st) {
+  const s = String(st || '').toLowerCase();
+  if (s === 'ht' || s === 'halftime') return 'Devre Arası';
+  if (s === 'ft' || s === 'finished') return 'Maç Sonu';
+  if (s === 'minutes' || s === 'live') return 'Oynanıyor';
+  return 'Canlı';
+}
+
+async function fetchMackolik(dateStr) {
+  try {
+    const url = `https://www.mackolik.com/perform/p0/ajax/components/competition/livescores/json?sports[]=Soccer&matchDate=${dateStr}`;
+    const res = await fetch(url, { headers: HDR_MACKOLIK });
+    if (!res.ok) return { ok: false, status: res.status, error: `Mackolik HTTP ${res.status}` };
+    const json = await res.json();
+    const rawMatches = Object.values(json?.data?.matches || {});
+    const events = rawMatches.map(m => {
+      const stateMap = { pre: 'notstarted', live: 'inprogress', post: 'finished' };
+      const statusType = stateMap[m.state] || 'notstarted';
+
+      let minute = null;
+      if (statusType === 'inprogress') {
+        if (m.status === 'ht' || m.status === 'halftime') {
+          minute = 45;
+        } else if (m.periodStart) {
+          const elapsed = Math.floor((Date.now() - Number(m.periodStart)) / 60000);
+          const base = Number(m.periodId) === 2 ? 45 : 0;
+          minute = Math.max(1, Math.min(120, base + Math.max(0, elapsed)));
+        }
+      }
+
+      const hScore = m.score?.home !== null && m.score?.home !== undefined && m.score?.home !== '' ? Number(m.score.home) : null;
+      const aScore = m.score?.away !== null && m.score?.away !== undefined && m.score?.away !== '' ? Number(m.score.away) : null;
+      const htH = m.score?.ht?.home !== null && m.score?.ht?.home !== undefined ? Number(m.score.ht.home) : null;
+      const htA = m.score?.ht?.away !== null && m.score?.ht?.away !== undefined ? Number(m.score.ht.away) : null;
+
+      return {
+        id: m.id,
+        matchSlug: m.matchSlug || `${m.homeTeam?.slug || 'ev'}-vs-${m.awayTeam?.slug || 'dep'}`,
+        source: 'mackolik',
+        homeTeam: { name: m.homeTeam?.name || '' },
+        awayTeam: { name: m.awayTeam?.name || '' },
+        status: { type: statusType, description: statusTr(m.status) },
+        homeScore: { current: statusType === 'notstarted' ? null : (hScore ?? 0), period1: htH },
+        awayScore: { current: statusType === 'notstarted' ? null : (aScore ?? 0), period1: htA },
+        liveMinute: minute,
+        stats: { cornersHome: null, cornersAway: null, cardsHome: null, cardsAway: null }
+      };
+    });
+
+    if (events.length === 0) return { ok: false, error: 'Mackolik maç listesi boş' };
+    return { ok: true, source: 'mackolik', data: { events } };
+  } catch (err) {
+    return { ok: false, error: err.message || 'Mackolik bağlantı hatası' };
+  }
+}
+
+async function fetchEspnFallback(dateStr) {
+  const compactDate = dateStr.replace(/-/g, '');
+  const events = [];
+  await Promise.all(ESPN_LEAGUES.map(async (slug) => {
+    try {
+      const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${compactDate}`;
+      const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json' } });
+      if (!res.ok) return;
+      const json = await res.json();
+      for (const ev of (json.events || [])) {
+        const comp = ev.competitions?.[0];
+        if (!comp) continue;
+        const home = comp.competitors?.find(c => c.homeAway === 'home');
+        const away = comp.competitors?.find(c => c.homeAway === 'away');
+        if (!home || !away) continue;
+
+        const state = ev.status?.type?.state;
+        const statusType = state === 'in' ? 'inprogress' : state === 'post' ? 'finished' : 'notstarted';
+        const clockStr = ev.status?.displayClock || '';
+        const minuteMatch = clockStr.match(/^(\d+)/);
+        const minute = statusType === 'inprogress' && minuteMatch ? Number(minuteMatch[1]) : null;
+
+        const getStat = (compObj, statName) => {
+          const s = (compObj.statistics || []).find(x => (x.name || '').toLowerCase() === statName);
+          return s ? Number(s.displayValue) : null;
+        };
+
+        events.push({
+          id: Number(ev.id) || ev.id,
+          source: 'espn',
+          homeTeam: { name: home.team?.displayName || home.team?.name || '' },
+          awayTeam: { name: away.team?.displayName || away.team?.name || '' },
+          status: { type: statusType, description: statusTr(ev.status?.type?.shortDetail) },
+          homeScore: { current: statusType === 'notstarted' ? null : Number(home.score ?? 0), period1: null },
+          awayScore: { current: statusType === 'notstarted' ? null : Number(away.score ?? 0), period1: null },
+          liveMinute: minute,
+          stats: {
+            cornersHome: getStat(home, 'woncorners'),
+            cornersAway: getStat(away, 'woncorners'),
+            cardsHome: null,
+            cardsAway: null
+          }
+        });
+      }
+    } catch {}
+  }));
+
+  if (events.length === 0) return { ok: false, error: 'Yedek servis yanıt vermedi' };
+  return { ok: true, source: 'espn', data: { events } };
+}
+
+async function fetchIddaaLive() {
+  try {
+    const res = await fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=1&version=0', {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+    });
+    if (!res.ok) return { ok: false };
+    const j = await res.json();
+    return { ok: true, count: (j?.data?.events || []).length };
+  } catch {
+    return { ok: false };
+  }
+}
+
+async function fetchMackolikMatchStats(matchId, matchSlug) {
+  const slug = matchSlug || 'mac';
+  const url = `https://www.mackolik.com/mac/${slug}/istatistik/${matchId}`;
+  let lastErr = 'İstatistik alınamadı';
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml',
+          'Referer': 'https://www.mackolik.com/'
+        }
+      });
+      if (!res.ok) {
+        lastErr = `İstatistik geçici olarak kapalı (${res.status})`;
+        continue;
+      }
+      const html = await res.text();
+      const stats = [];
+      const seen = new Set();
+      const regex = /<th[^>]*class="[^"]*Opta-Stats-Bars-Text[^"]*"[^>]*>([\s\S]*?)<\/th>\s*<\/tr>\s*<tr>\s*<td[^>]*class="[^"]*Opta-Outer[^"]*"[^>]*>([\s\S]*?)<\/td>[\s\S]*?<td[^>]*class="[^"]*Opta-Outer[^"]*"[^>]*>([\s\S]*?)<\/td>/gi;
+      let match;
+      while ((match = regex.exec(html)) !== null) {
+        const label = match[1].replace(/<[^>]+>/g, '').trim();
+        const home = match[2].replace(/<[^>]+>/g, '').trim();
+        const away = match[3].replace(/<[^>]+>/g, '').trim();
+        if (label && !seen.has(label)) {
+          seen.add(label);
+          stats.push({ label, home, away });
+        }
+      }
+
+      const toNum = v => {
+        const n = Number(String(v || '').replace(/[^\d.]/g, ''));
+        return Number.isFinite(n) ? n : null;
+      };
+      const cornerRow = stats.find(s => s.label.toLowerCase() === 'korner');
+      const yellowRow = stats.find(s => s.label.toLowerCase().includes('sarı kart'));
+      const redRow = stats.find(s => s.label.toLowerCase().includes('kırmızı kart'));
+
+      const summary = {
+        cornersHome: cornerRow ? toNum(cornerRow.home) : null,
+        cornersAway: cornerRow ? toNum(cornerRow.away) : null,
+        cardsHome: (yellowRow || redRow) ? ((toNum(yellowRow?.home) || 0) + (toNum(redRow?.home) || 0)) : null,
+        cardsAway: (yellowRow || redRow) ? ((toNum(yellowRow?.away) || 0) + (toNum(redRow?.away) || 0)) : null
+      };
+
+      return { ok: true, data: { stats, summary, source: 'Canlı İstatistik' } };
+    } catch {
+      lastErr = 'Bağlantı yenileniyor...';
+    }
+  }
+  return { ok: false, error: lastErr };
+}
+
+module.exports = {
+  fetchMackolik,
+  fetchEspnFallback,
+  fetchIddaaLive,
+  fetchMackolikMatchStats
+};

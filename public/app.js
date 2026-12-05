@@ -1,0 +1,733 @@
+(function () {
+  const MATCHES = window.MATCHES_DATA || [];
+  const COMMENTS = window.MATCH_COMMENTS || {};
+  const PRESET_COUPONS = window.PRESET_COUPONS || [];
+  const Evaluator = window.BetEvaluator;
+
+  const LEAGUE_TR = {
+    canli_test: 'Güney Kore Play-Off (Canlı)',
+    superlig: 'Trendyol Süper Lig',
+    '1lig': 'Türkiye 1. Lig',
+    pl: 'İngiltere Premier Lig',
+    ligue1: 'Fransa Ligue 1',
+    seriea: 'İtalya Serie A',
+    laliga: 'İspanya La Liga',
+    portugal: 'Portekiz Premier Lig'
+  };
+
+  // Uygulama Durumu (Tamamen Otomatik Canlı Akış)
+  const state = {
+    leagueFilter: 'all',
+    statusFilter: 'all',
+    search: '',
+    activeCoupon: 'banko',
+    stake: 100,
+    customLegs: loadCustomLegs(),
+    liveData: {},
+    statsCache: {},
+    expandedIds: new Set(),
+    viewingStatsMatchId: null,
+    matchedCount: 0
+  };
+
+  function loadCustomLegs() {
+    try {
+      const raw = localStorage.getItem('iddaa_custom_legs_20261205');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCustomLegs() {
+    try {
+      localStorage.setItem('iddaa_custom_legs_20261205', JSON.stringify(state.customLegs));
+    } catch {}
+  }
+
+  function normalize(str) {
+    return (str || '')
+      .toLowerCase()
+      .replace(/ı/g, 'i')
+      .replace(/İ/g, 'i')
+      .replace(/ğ/g, 'g')
+      .replace(/ü/g, 'u')
+      .replace(/ş/g, 's')
+      .replace(/ö/g, 'o')
+      .replace(/ç/g, 'c')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function teamMatches(apiName, aliases) {
+    const n = normalize(apiName);
+    return aliases.some(a => {
+      const na = normalize(a);
+      return n === na || n.includes(na) || na.includes(n);
+    });
+  }
+
+  function getEffectiveLive(matchId) {
+    return state.liveData[matchId] || { status: 'notstarted' };
+  }
+
+  // ==================== OTOMATİK CANLI VERİ AKIŞI (8 SN) ====================
+  function setSyncUI(type, text) {
+    const badge = document.getElementById('syncBadge');
+    const txt = document.getElementById('syncText');
+    badge.className = `sync-badge sync-${type}`;
+    txt.textContent = text;
+  }
+
+  function parseEventStatus(ev) {
+    const type = ev?.status?.type || 'notstarted';
+    const desc = ev?.status?.description || '';
+    let minute = ev.liveMinute ?? null;
+    if (minute === null && type === 'inprogress' && ev.time?.currentPeriodStartTimestamp) {
+      const elapsed = Math.floor((Date.now() / 1000 - ev.time.currentPeriodStartTimestamp) / 60);
+      const base = desc.toLowerCase().includes('2nd') ? 45 : 0;
+      minute = Math.max(1, Math.min(120, base + elapsed));
+    }
+    return { status: type, statusDesc: desc, minute };
+  }
+
+  async function syncLiveScores() {
+    try {
+      const schedRes = await fetch('/api/sofascore/scheduled?date=2026-12-05')
+        .then(r => r.json())
+        .catch(() => ({ ok: false }));
+
+      const events = (schedRes.ok && Array.isArray(schedRes.data?.events)) ? schedRes.data.events : [];
+
+      if (events.length === 0) {
+        setSyncUI('warn', 'Canlı akış yeniden bağlanıyor...');
+        return;
+      }
+
+      let matched = 0;
+      for (const m of MATCHES) {
+        const found = events.find(ev =>
+          teamMatches(ev.homeTeam?.name, m.aliasesHome) &&
+          teamMatches(ev.awayTeam?.name, m.aliasesAway)
+        );
+        if (found) {
+          matched++;
+          const st = parseEventStatus(found);
+          const prev = state.liveData[m.id] || {};
+          state.liveData[m.id] = {
+            apiId: found.id,
+            matchSlug: found.matchSlug || prev.matchSlug || null,
+            source: found.source || 'mackolik',
+            status: st.status,
+            statusDesc: st.statusDesc,
+            minute: st.minute,
+            homeScore: found.homeScore?.current ?? null,
+            awayScore: found.awayScore?.current ?? null,
+            htHome: found.homeScore?.period1 ?? null,
+            htAway: found.awayScore?.period1 ?? null,
+            cornersHome: found.stats?.cornersHome ?? prev.cornersHome ?? null,
+            cornersAway: found.stats?.cornersAway ?? prev.cornersAway ?? null,
+            cardsHome: found.stats?.cardsHome ?? prev.cardsHome ?? null,
+            cardsAway: found.stats?.cardsAway ?? prev.cardsAway ?? null
+          };
+        }
+      }
+
+      state.matchedCount = matched;
+      const now = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      setSyncUI('ok', `Canlı Akış Aktif (${matched}/${MATCHES.length}) · ${now}`);
+      renderAll();
+
+      // Eğer bir maçın istatistik penceresi açıksa onu da otomatik güncelle
+      if (state.viewingStatsMatchId) {
+        fetchMatchStats(state.viewingStatsMatchId, true);
+      }
+    } catch {
+      setSyncUI('warn', 'Bağlantı yenileniyor...');
+    }
+  }
+
+  // ==================== CANLI MAÇ İSTATİSTİKLERİ PENCERESİ ====================
+  function parseStatNumeric(val) {
+    const n = Number(String(val || '').replace(/[^\d.]/g, ''));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function renderStatsModalBody(matchId, loading, errorMsg) {
+    const m = MATCHES.find(x => x.id === matchId);
+    if (!m) return;
+    const live = getEffectiveLive(matchId);
+    const leagueName = LEAGUE_TR[m.leagueKey] || m.league;
+
+    document.getElementById('statsModalTitle').textContent = `${m.home} - ${m.away}`;
+    const minStr = live.status === 'inprogress'
+      ? `CANLI · ${live.statusDesc === 'Devre Arası' ? 'Devre Arası' : (live.minute ? live.minute + "'" : 'Oynanıyor')}`
+      : live.status === 'finished' ? 'MAÇ SONU' : `${m.time} (Başlamadı)`;
+    document.getElementById('statsModalSub').textContent = `${leagueName} · ${minStr} · Otomatik 8 sn`;
+
+    const hScore = live.status === 'notstarted' ? '—' : (live.homeScore ?? 0);
+    const aScore = live.status === 'notstarted' ? '—' : (live.awayScore ?? 0);
+    const htStr = (live.htHome !== null && live.htHome !== undefined && live.status !== 'notstarted')
+      ? `<span class="modal-sub">İlk Yarı: ${live.htHome} - ${live.htAway}</span>` : '';
+
+    document.getElementById('statsScoreBanner').innerHTML = `
+      <div class="stats-team">${m.home}</div>
+      <div class="stats-center">
+        <div class="stats-big-score">${hScore} - ${aScore}</div>
+        <span class="minute-pill ${live.status === 'inprogress' ? 'is-live' : live.status === 'finished' ? 'is-ft' : ''}">${minStr}</span>
+        ${htStr}
+      </div>
+      <div class="stats-team away">${m.away}</div>
+    `;
+
+    const commentText = COMMENTS[m.id] || m.injuries;
+    document.getElementById('statsCommentBox').innerHTML = `
+      <strong>Maç Yorumu</strong>
+      ${commentText}
+    `;
+
+    document.getElementById('statsInfoBox').innerHTML = `
+      <div><strong>Puan Durumu:</strong> ${m.standings}</div>
+      <div style="margin-top:4px;"><strong>Sakat / Cezalı ve Notlar:</strong> ${m.injuries}</div>
+    `;
+
+    const contentEl = document.getElementById('statsContent');
+    if (loading) {
+      contentEl.innerHTML = `<div class="empty-state">Canlı maç istatistikleri yükleniyor...</div>`;
+      return;
+    }
+    if (errorMsg) {
+      contentEl.innerHTML = `<div class="empty-state">${errorMsg}</div>`;
+      return;
+    }
+
+    const cached = state.statsCache[matchId];
+    if (!cached || !cached.stats || cached.stats.length === 0) {
+      contentEl.innerHTML = `<div class="empty-state">${live.status === 'notstarted' ? 'Maç henüz başlamadığı için canlı istatistik oluşmadı.' : 'Bu maç için canlı istatistik verisi bekleniyor...'}</div>`;
+      return;
+    }
+
+    contentEl.innerHTML = cached.stats.map(row => {
+      const hNum = parseStatNumeric(row.home);
+      const aNum = parseStatNumeric(row.away);
+      const sum = hNum + aNum;
+      const hPct = sum > 0 ? Math.round((hNum / sum) * 100) : 50;
+      const aPct = sum > 0 ? Math.round((aNum / sum) * 100) : 50;
+      return `
+        <div class="stat-row">
+          <div class="stat-labels">
+            <span class="stat-val">${row.home}</span>
+            <span class="stat-name">${row.label}</span>
+            <span class="stat-val away">${row.away}</span>
+          </div>
+          <div class="stat-bar-track">
+            <div class="stat-bar-left"><div class="stat-fill-home" style="width:${hPct}%"></div></div>
+            <div class="stat-bar-right"><div class="stat-fill-away" style="width:${aPct}%"></div></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function fetchMatchStats(matchId, silent = false) {
+    const live = state.liveData[matchId];
+    if (!live || !live.apiId || live.source !== 'mackolik') {
+      if (state.viewingStatsMatchId === matchId) renderStatsModalBody(matchId, false, null);
+      return;
+    }
+
+    if (!silent && !state.statsCache[matchId]) {
+      renderStatsModalBody(matchId, true, null);
+    }
+
+    try {
+      const url = `/api/match-stats?id=${encodeURIComponent(live.apiId)}&slug=${encodeURIComponent(live.matchSlug || 'mac')}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.ok && json.data) {
+        state.statsCache[matchId] = json.data;
+        if (json.data.summary && state.liveData[matchId]) {
+          const s = json.data.summary;
+          if (s.cornersHome !== null) state.liveData[matchId].cornersHome = s.cornersHome;
+          if (s.cornersAway !== null) state.liveData[matchId].cornersAway = s.cornersAway;
+          if (s.cardsHome !== null) state.liveData[matchId].cardsHome = s.cardsHome;
+          if (s.cardsAway !== null) state.liveData[matchId].cardsAway = s.cardsAway;
+          renderAll();
+        }
+        if (state.viewingStatsMatchId === matchId) {
+          renderStatsModalBody(matchId, false, null);
+        }
+      } else if (!silent && state.viewingStatsMatchId === matchId) {
+        renderStatsModalBody(matchId, false, 'İstatistik verisi güncelleniyor...');
+      }
+    } catch {
+      if (!silent && state.viewingStatsMatchId === matchId) {
+        renderStatsModalBody(matchId, false, 'İstatistik bağlantısı yenileniyor...');
+      }
+    }
+  }
+
+  function openStatsModal(matchId) {
+    state.viewingStatsMatchId = matchId;
+    document.getElementById('statsModal').classList.remove('hidden');
+    if (state.statsCache[matchId]) {
+      renderStatsModalBody(matchId, false, null);
+    }
+    fetchMatchStats(matchId, false);
+  }
+
+  function closeStatsModal() {
+    document.getElementById('statsModal').classList.add('hidden');
+    state.viewingStatsMatchId = null;
+  }
+
+  // ==================== KURAL EŞLEŞTİRME & KUPON ====================
+  function inferRule(group, key) {
+    if (group === 'ms') return `MS_${key}`;
+    if (group === 'cs') return `CS_${key.replace('-', '')}`;
+    if (group === 'ou') {
+      if (key === '1.5Ü') return 'OU_15_U';
+      if (key === '2.5Ü') return 'OU_25_U';
+      if (key === '2.5A') return 'OU_25_A';
+      if (key === '3.5Ü') return 'OU_35_U';
+    }
+    if (group === 'kg') return key === 'Var' ? 'KG_VAR' : 'KG_YOK';
+    if (group === 'iy') {
+      if (key === '0.5Ü') return 'IY_05_U';
+      if (key === '1.5Ü') return 'IY_15_U';
+      return `IY_${key}`;
+    }
+    if (group === 'handikap') {
+      if (key === 'H(0:1) 1') return 'H_01_1';
+      if (key === 'H(0:2) 1') return 'H_02_1';
+      if (key === 'H(1:0) 2') return 'H_10_2';
+      if (key === 'H(2:0) 2') return 'H_20_2';
+      if (key === 'H(0:1) 2') return 'H_01_2';
+    }
+    if (group === 'combo') {
+      const map = {
+        '1&1.5Ü': 'MS1_15U', '2&1.5Ü': 'MS2_15U',
+        '1&2.5Ü': 'MS1_25U', '2&2.5Ü': 'MS2_25U',
+        '1&KGYok': 'MS1_KGYOK', '2&KGYok': 'MS2_KGYOK',
+        '1&KGVar': 'MS1_KGVAR', '2&KGVar': 'MS2_KGVAR'
+      };
+      return map[key] || 'CUSTOM';
+    }
+    if (group === 'teamGoals') {
+      const map = {
+        'Ev 0.5Ü': 'EV_05_U', 'Ev 1.5Ü': 'EV_15_U',
+        'Dep 0.5Ü': 'DEP_05_U', 'Dep 0.5A': 'DEP_05_A', 'Dep 1.5Ü': 'DEP_15_U'
+      };
+      return map[key] || 'CUSTOM';
+    }
+    if (group === 'iyms') {
+      if (key === '1/1') return 'IYMS_11';
+      if (key === '2/2') return 'IYMS_22';
+    }
+    if (group === 'korner') {
+      if (key === '8.5Ü') return 'KORNER_85_U';
+      if (key === '8.5A') return 'KORNER_85_A';
+      if (key === '9.5Ü') return 'KORNER_95_U';
+    }
+    if (group === 'kart') {
+      if (key === '4.5Ü') return 'KART_45_U';
+      if (key === 'EnÇok:1') return 'EN_COK_KART_1';
+      if (key === 'EnÇok:2') return 'EN_COK_KART_2';
+    }
+    return 'CUSTOM';
+  }
+
+  function addToCustomCoupon(matchId, label, odd, rule) {
+    if (!odd) return;
+    state.customLegs = state.customLegs.filter(l => l.matchId !== matchId);
+    state.customLegs.push({ matchId, label, odd: Number(odd), rule });
+    saveCustomLegs();
+    state.activeCoupon = 'custom';
+    renderCoupon();
+  }
+
+  // ==================== EKRAN ÇİZİMİ ====================
+  function statusClass(evalState) {
+    switch (evalState) {
+      case 'WON': return 'status-won';
+      case 'WINNING': return 'status-winning';
+      case 'LOST': return 'status-lost';
+      case 'LOSING': return 'status-losing';
+      default: return 'status-pending';
+    }
+  }
+
+  function renderKPIs() {
+    let won = 0, winning = 0, lost = 0, evaluated = 0;
+    for (const m of MATCHES) {
+      const primary = m.picks.find(p => p.primary) || m.picks[0];
+      const live = getEffectiveLive(m.id);
+      const res = Evaluator.evaluate(primary.rule, live);
+      if (res.state === 'WON') { won++; evaluated++; }
+      else if (res.state === 'WINNING') { winning++; evaluated++; }
+      else if (res.state === 'LOST' || res.state === 'LOSING') { lost++; evaluated++; }
+    }
+
+    document.getElementById('kpiTotal').textContent = MATCHES.length;
+    document.getElementById('kpiWon').textContent = won;
+    document.getElementById('kpiWinning').textContent = winning;
+    document.getElementById('kpiLost').textContent = lost;
+    document.getElementById('kpiRate').textContent = evaluated > 0
+      ? `%${Math.round(((won + winning) / evaluated) * 100)}`
+      : '—';
+    document.getElementById('kpiMatched').textContent = `${state.matchedCount} / ${MATCHES.length}`;
+  }
+
+  function renderMarketsDrawer(m) {
+    const groups = [
+      ['ms', 'Maç Sonucu'],
+      ['cs', 'Çifte Şans'],
+      ['ou', 'Gol Alt / Üst'],
+      ['kg', 'Karşılıklı Gol'],
+      ['iy', 'İlk Yarı'],
+      ['handikap', 'Handikap'],
+      ['combo', 'MS + Üst / KG'],
+      ['teamGoals', 'Takım Golleri'],
+      ['iyms', 'İY / MS'],
+      ['korner', 'Korner'],
+      ['kart', 'Kart']
+    ];
+
+    const boxes = groups
+      .filter(([key]) => m.odds[key] && Object.keys(m.odds[key]).length > 0)
+      .map(([key, title]) => {
+        const chips = Object.entries(m.odds[key])
+          .filter(([, val]) => val !== null && val !== undefined)
+          .map(([k, val]) => {
+            const rule = inferRule(key, k);
+            const fullLabel = `${title === 'Maç Sonucu' ? 'MS ' : ''}${k}`;
+            return `<button class="odd-chip" data-add-match="${m.id}" data-add-label="${fullLabel}" data-add-odd="${val}" data-add-rule="${rule}">
+              ${k} <span>${val.toFixed(2)}</span>
+            </button>`;
+          }).join('');
+        return `<div class="market-box">
+          <div class="market-title">${title}</div>
+          <div class="market-pills">${chips}</div>
+        </div>`;
+      }).join('');
+
+    return `
+      <div class="info-notes">
+        <div><strong>Puan Durumu:</strong> ${m.standings}</div>
+        <div style="margin-top:4px;"><strong>Sakat / Cezalı ve Notlar:</strong> ${m.injuries}</div>
+      </div>
+      <div class="markets-grid">${boxes}</div>
+    `;
+  }
+
+  function renderMatches() {
+    const container = document.getElementById('matchesContainer');
+    const q = normalize(state.search);
+
+    const filtered = MATCHES.filter(m => {
+      if (state.leagueFilter !== 'all' && m.leagueKey !== state.leagueFilter) return false;
+      const leagueName = LEAGUE_TR[m.leagueKey] || m.league;
+      if (q) {
+        const hay = normalize(`${m.home} ${m.away} ${leagueName}`);
+        if (!hay.includes(q)) return false;
+      }
+      const live = getEffectiveLive(m.id);
+      const primary = m.picks.find(p => p.primary) || m.picks[0];
+      const evalRes = Evaluator.evaluate(primary.rule, live);
+
+      if (state.statusFilter === 'live' && live.status !== 'inprogress') return false;
+      if (state.statusFilter === 'won' && evalRes.state !== 'WON' && evalRes.state !== 'WINNING') return false;
+      if (state.statusFilter === 'lost' && evalRes.state !== 'LOST' && evalRes.state !== 'LOSING') return false;
+      if (state.statusFilter === 'trap' && !m.trap) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="empty-state">Seçilen filtrelere uygun maç bulunamadı.</div>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map(m => {
+      const live = getEffectiveLive(m.id);
+      const primary = m.picks.find(p => p.primary) || m.picks[0];
+      const primaryEval = Evaluator.evaluate(primary.rule, live);
+      const leagueName = LEAGUE_TR[m.leagueKey] || m.league;
+      const featuredText = m.featured === 'CANLI TEST' ? 'CANLI MAÇ' : m.featured;
+
+      let cardAccent = '';
+      if (primaryEval.state === 'WON') cardAccent = 'card-won';
+      else if (primaryEval.state === 'WINNING') cardAccent = 'card-winning';
+      else if (primaryEval.state === 'LOST' || primaryEval.state === 'LOSING') cardAccent = 'card-lost';
+      if (m.trap) cardAccent += ' card-trap';
+
+      let minuteHtml = `<span class="minute-pill">${m.time}</span>`;
+      if (live.status === 'inprogress') {
+        const minLabel = live.statusDesc === 'Devre Arası'
+          ? 'Devre Arası'
+          : (live.minute ? `${live.minute}'` : 'Oynanıyor');
+        minuteHtml = `<span class="minute-pill is-live">CANLI · ${minLabel}</span>`;
+      } else if (live.status === 'finished') {
+        minuteHtml = `<span class="minute-pill is-ft">MAÇ SONU</span>`;
+      }
+
+      const hScore = live.status === 'notstarted' ? '—' : (live.homeScore ?? 0);
+      const aScore = live.status === 'notstarted' ? '—' : (live.awayScore ?? 0);
+
+      const substats = [];
+      if (live.htHome !== null && live.htHome !== undefined && live.status !== 'notstarted') {
+        substats.push(`İY: ${live.htHome}-${live.htAway}`);
+      }
+      if (live.cornersHome !== null && live.cornersHome !== undefined) {
+        substats.push(`Korner: ${live.cornersHome}-${live.cornersAway}`);
+      }
+      if (live.cardsHome !== null && live.cardsHome !== undefined) {
+        substats.push(`Kart: ${live.cardsHome}-${live.cardsAway}`);
+      }
+
+      const picksHtml = m.picks.map(p => {
+        const ev = Evaluator.evaluate(p.rule, live);
+        return `
+          <div class="pick-row ${p.primary ? 'is-primary' : ''}" data-add-match="${m.id}" data-add-label="${p.label}" data-add-odd="${p.odd}" data-add-rule="${p.rule}" title="Kuponuma eklemek için tıkla">
+            <div class="pick-left">
+              ${p.primary ? '<span class="pick-tag">ANA</span>' : ''}
+              <span class="pick-label">${p.label}</span>
+            </div>
+            <div class="pick-right">
+              <span class="odd-val">${p.odd.toFixed(2)}</span>
+              <span class="status-pill ${statusClass(ev.state)}">${ev.label}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const isOpen = state.expandedIds.has(m.id);
+      const comment = COMMENTS[m.id] || m.injuries;
+
+      return `
+        <article class="match-card ${cardAccent}">
+          <div class="match-head">
+            <div class="match-meta">
+              <span class="league-tag">${leagueName}</span>
+              <span>&middot;</span>
+              <span>${m.time}</span>
+              ${featuredText ? `<span class="badge-featured ${m.trap ? 'badge-trap' : ''}">${featuredText}</span>` : ''}
+            </div>
+            <div class="match-live-info">
+              ${minuteHtml}
+            </div>
+          </div>
+
+          <div class="match-body">
+            <div class="scoreboard" data-open-stats="${m.id}" title="Canlı maç istatistiklerini görmek için tıkla">
+              <div class="team-row">
+                <span class="team-name">${m.home}</span>
+                <span class="team-score">${hScore}</span>
+              </div>
+              <div class="team-row">
+                <span class="team-name">${m.away}</span>
+                <span class="team-score">${aScore}</span>
+              </div>
+              ${substats.length ? `<div class="live-substats">${substats.map(s => `<span>${s}</span>`).join('')}</div>` : ''}
+              <div class="scoreboard-hint">Canlı istatistikler için maça tıkla &rarr;</div>
+            </div>
+            <div class="picks-grid">${picksHtml}</div>
+          </div>
+
+          <div class="match-comment">
+            <span class="match-comment-label">Maç Yorumu</span>${comment}
+          </div>
+
+          <div class="match-foot">
+            <span>${m.standings}</span>
+            <div class="foot-actions">
+              <button class="btn-xs" data-open-stats="${m.id}">İstatistikler</button>
+              <button class="btn-xs" data-toggle-details="${m.id}">${isOpen ? '− Oranları Gizle' : '+ Tüm Oranlar'}</button>
+            </div>
+          </div>
+
+          <div class="details-drawer ${isOpen ? 'open' : ''}">
+            ${renderMarketsDrawer(m)}
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderCoupon() {
+    document.getElementById('customCount').textContent = state.customLegs.length;
+    document.querySelectorAll('.coupon-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.coupon === state.activeCoupon);
+    });
+
+    const clearBtn = document.getElementById('btnClearCustom');
+    clearBtn.classList.toggle('hidden', state.activeCoupon !== 'custom' || state.customLegs.length === 0);
+
+    let legs = [];
+    if (state.activeCoupon === 'custom') {
+      legs = state.customLegs;
+    } else {
+      const preset = PRESET_COUPONS.find(c => c.id === state.activeCoupon);
+      legs = preset ? preset.legs : [];
+    }
+
+    const legsEl = document.getElementById('couponLegs');
+    const badgeEl = document.getElementById('couponStatusBadge');
+
+    if (legs.length === 0) {
+      legsEl.innerHTML = `<div class="empty-state">Kendi kuponunu oluşturmak için herhangi bir maçtaki tahmine veya (+) oran kutucuğuna tıkla.</div>`;
+      badgeEl.className = 'status-pill status-pending';
+      badgeEl.textContent = 'BOŞ';
+      document.getElementById('couponTotalOdd').textContent = '1.00';
+      document.getElementById('couponPayout').textContent = '0.00 TL';
+      return;
+    }
+
+    let totalOdd = 1;
+    let anyLost = false, anyLosing = false, allWon = true, anyStarted = false;
+
+    legsEl.innerHTML = legs.map(leg => {
+      const m = MATCHES.find(x => x.id === leg.matchId);
+      const live = getEffectiveLive(leg.matchId);
+      const ev = Evaluator.evaluate(leg.rule, live);
+      totalOdd *= Number(leg.odd);
+
+      if (ev.state === 'LOST') { anyLost = true; allWon = false; anyStarted = true; }
+      else if (ev.state === 'LOSING') { anyLosing = true; allWon = false; anyStarted = true; }
+      else if (ev.state === 'WINNING') { allWon = false; anyStarted = true; }
+      else if (ev.state === 'PENDING') { allWon = false; }
+      else if (ev.state === 'WON') { anyStarted = true; }
+
+      const scoreText = live.status === 'notstarted'
+        ? m.time
+        : `${live.homeScore ?? 0}-${live.awayScore ?? 0} (${live.status === 'finished' ? 'MS' : (live.minute ? live.minute + "'" : 'CANLI')})`;
+
+      return `
+        <div class="coupon-leg">
+          <div class="leg-top">
+            <span>${m ? `${m.home} - ${m.away}` : 'Maç'}</span>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <span class="leg-score">${scoreText}</span>
+              ${state.activeCoupon === 'custom' ? `<button class="leg-remove" data-remove-leg="${leg.matchId}">&times;</button>` : ''}
+            </div>
+          </div>
+          <div class="leg-bottom">
+            <span><strong>${leg.label}</strong> &middot; <span class="mono">${Number(leg.odd).toFixed(2)}</span></span>
+            <span class="status-pill ${statusClass(ev.state)}">${ev.label}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    if (anyLost) {
+      badgeEl.className = 'status-pill status-lost';
+      badgeEl.textContent = 'YATTI';
+    } else if (allWon) {
+      badgeEl.className = 'status-pill status-won';
+      badgeEl.textContent = 'KUPON TUTTU!';
+    } else if (anyLosing) {
+      badgeEl.className = 'status-pill status-losing';
+      badgeEl.textContent = 'RİSKLİ / GERİDE';
+    } else if (anyStarted) {
+      badgeEl.className = 'status-pill status-winning';
+      badgeEl.textContent = 'CANLIDA TUTUYOR';
+    } else {
+      badgeEl.className = 'status-pill status-pending';
+      badgeEl.textContent = 'BEKLİYOR';
+    }
+
+    const stake = Number(state.stake) || 0;
+    document.getElementById('couponTotalOdd').textContent = totalOdd.toFixed(2);
+    document.getElementById('couponPayout').textContent = `${(totalOdd * stake).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
+  }
+
+  function renderAll() {
+    renderKPIs();
+    renderMatches();
+    renderCoupon();
+  }
+
+  // ==================== OLAY DİNLEYİCİLER ====================
+  document.getElementById('leagueTabs').addEventListener('click', e => {
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    state.leagueFilter = tab.dataset.league;
+    renderMatches();
+  });
+
+  document.getElementById('searchInput').addEventListener('input', e => {
+    state.search = e.target.value;
+    renderMatches();
+  });
+
+  document.getElementById('statusFilter').addEventListener('change', e => {
+    state.statusFilter = e.target.value;
+    renderMatches();
+  });
+
+  document.getElementById('couponSelector').addEventListener('click', e => {
+    const btn = e.target.closest('.coupon-tab');
+    if (!btn) return;
+    state.activeCoupon = btn.dataset.coupon;
+    renderCoupon();
+  });
+
+  document.getElementById('stakeInput').addEventListener('input', e => {
+    state.stake = Number(e.target.value) || 0;
+    renderCoupon();
+  });
+
+  document.getElementById('btnClearCustom').addEventListener('click', () => {
+    state.customLegs = [];
+    saveCustomLegs();
+    renderCoupon();
+  });
+
+  document.getElementById('matchesContainer').addEventListener('click', e => {
+    const statsBtn = e.target.closest('[data-open-stats]');
+    if (statsBtn) {
+      openStatsModal(Number(statsBtn.dataset.openStats));
+      return;
+    }
+
+    const toggleBtn = e.target.closest('[data-toggle-details]');
+    if (toggleBtn) {
+      const id = Number(toggleBtn.dataset.toggleDetails);
+      if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+      else state.expandedIds.add(id);
+      renderMatches();
+      return;
+    }
+
+    const addEl = e.target.closest('[data-add-match]');
+    if (addEl) {
+      addToCustomCoupon(
+        Number(addEl.dataset.addMatch),
+        addEl.dataset.addLabel,
+        Number(addEl.dataset.addOdd),
+        addEl.dataset.addRule
+      );
+    }
+  });
+
+  document.getElementById('couponLegs').addEventListener('click', e => {
+    const rm = e.target.closest('[data-remove-leg]');
+    if (!rm) return;
+    const id = Number(rm.dataset.removeLeg);
+    state.customLegs = state.customLegs.filter(l => l.matchId !== id);
+    saveCustomLegs();
+    renderCoupon();
+  });
+
+  document.getElementById('statsModalClose').addEventListener('click', closeStatsModal);
+  document.getElementById('statsBackdrop').addEventListener('click', closeStatsModal);
+
+  // Başlat — Her 8 saniyede bir tamamen otomatik canlı senkronizasyon
+  renderAll();
+  syncLiveScores();
+  setInterval(syncLiveScores, 8000);
+})();

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>İddaa Canlı Takip — 5 Aralık 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">CANLI</div>
+        <div>
+          <h1>İddaa Canlı Takip</h1>
+          <p class="subtitle">5 Aralık 2026 Cumartesi &middot; 28 Maç &middot; Detaylı (+) Oranlar ve Maç Yorumları</p>
+        </div>
+      </div>
+
+      <div class="sync-controls">
+        <div id="syncBadge" class="sync-badge sync-loading">
+          <span class="dot"></span>
+          <span id="syncText">Canlı veriler bağlanıyor...</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="kpi-strip">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Toplam Ana Tahmin</span>
+        <strong id="kpiTotal" class="kpi-value">28</strong>
+      </div>
+      <div class="kpi-card kpi-won">
+        <span class="kpi-label">Tuttu (Kesin)</span>
+        <strong id="kpiWon" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card kpi-live">
+        <span class="kpi-label">Canlıda Tutuyor</span>
+        <strong id="kpiWinning" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card kpi-lost">
+        <span class="kpi-label">Yattı / Geride</span>
+        <strong id="kpiLost" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card kpi-rate">
+        <span class="kpi-label">Canlı Başarı Oranı</span>
+        <strong id="kpiRate" class="kpi-value">—</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Canlı Eşleşme</span>
+        <strong id="kpiMatched" class="kpi-value">0 / 28</strong>
+      </div>
+    </div>
+  </section>
+
+  <main class="layout">
+    <div class="content-col">
+      <!-- Filtre Çubuğu -->
+      <div class="filters-bar">
+        <div class="league-tabs" id="leagueTabs">
+          <button class="tab active" data-league="all">Tümü (28)</button>
+          <button class="tab" data-league="canli_test">Canlı Maç (1)</button>
+          <button class="tab" data-league="superlig">Süper Lig (3)</button>
+          <button class="tab" data-league="1lig">1. Lig (2)</button>
+          <button class="tab" data-league="pl">İngiltere Premier Lig (7)</button>
+          <button class="tab" data-league="ligue1">Fransa Ligue 1 (5)</button>
+          <button class="tab" data-league="seriea">İtalya Serie A (3)</button>
+          <button class="tab" data-league="laliga">İspanya La Liga (4)</button>
+          <button class="tab" data-league="portugal">Portekiz Premier Lig (3)</button>
+        </div>
+
+        <div class="status-filters">
+          <input type="text" id="searchInput" class="search-input" placeholder="Takım veya lig ara..." />
+          <select id="statusFilter" class="select-input">
+            <option value="all">Tüm Durumlar</option>
+            <option value="live">Sadece Canlı</option>
+            <option value="won">Tutan / Tutuyor</option>
+            <option value="lost">Yatan / Yatıyor</option>
+            <option value="trap">Tuzak Maçlar</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Maç Listesi -->
+      <div id="matchesContainer" class="matches-list"></div>
+    </div>
+
+    <!-- Sağ Panel: Canlı Kupon Takibi -->
+    <aside class="coupon-col">
+      <div class="coupon-panel">
+        <div class="coupon-header">
+          <h2>Canlı Kupon Takibi</h2>
+          <span id="couponStatusBadge" class="status-pill status-pending">BEKLİYOR</span>
+        </div>
+
+        <div class="coupon-selector" id="couponSelector">
+          <button class="coupon-tab active" data-coupon="banko">Banko (+)</button>
+          <button class="coupon-tab" data-coupon="degerli">Değerli (+)</button>
+          <button class="coupon-tab" data-coupon="korner_kart">Korner/Kart</button>
+          <button class="coupon-tab" data-coupon="surpriz">Değerli MS</button>
+          <button class="coupon-tab" data-coupon="custom">Kuponum (<span id="customCount">0</span>)</button>
+        </div>
+
+        <div id="couponLegs" class="coupon-legs"></div>
+
+        <div class="coupon-footer">
+          <div class="stake-row">
+            <label for="stakeInput">Yatırılan (TL)</label>
+            <input type="number" id="stakeInput" value="100" min="10" step="10" />
+          </div>
+          <div class="summary-row">
+            <span>Toplam Oran</span>
+            <strong id="couponTotalOdd" class="mono">1.00</strong>
+          </div>
+          <div class="summary-row payout-row">
+            <span>Potansiyel Kazanç</span>
+            <strong id="couponPayout" class="mono">0.00 TL</strong>
+          </div>
+          <button id="btnClearCustom" class="btn btn-danger-ghost hidden">Kendi Kuponumu Temizle</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Canlı Maç İstatistikleri & Yorum Penceresi -->
+  <div id="statsModal" class="modal hidden">
+    <div class="modal-backdrop" id="statsBackdrop"></div>
+    <div class="modal-box modal-box-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="statsModalTitle">Maç İstatistikleri</h3>
+          <span id="statsModalSub" class="modal-sub">Canlı Otomatik Takip · 8 sn</span>
+        </div>
+        <button id="statsModalClose" class="icon-btn" title="Kapat">&times;</button>
+      </div>
+      <div class="modal-body stats-modal-body">
+        <div id="statsScoreBanner" class="stats-score-banner"></div>
+        <div id="statsCommentBox" class="comment-box"></div>
+        <div id="statsContent" class="stats-content"></div>
+        <div id="statsInfoBox" class="info-notes" style="margin-top:10px;margin-bottom:0;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/matches.js"></script>
+  <script src="data/comments.js"></script>
+  <script src="evaluator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

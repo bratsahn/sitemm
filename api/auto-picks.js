@@ -2,30 +2,38 @@
 // Her gün Türkiye saatine göre güncel bülteni tarar, en değerli maçları otomatik seçer,
 // tahmin ve Türkçe analiz yorumu üretir.
 
-const TOP_LEAGUE_KEYWORDS = [
-  { kw: 'süper lig', weight: 100, key: 'auto' },
-  { kw: '1. lig', weight: 90, key: 'auto' },
-  { kw: 'premier lig', weight: 100, key: 'auto' },
-  { kw: 'premier league', weight: 100, key: 'auto' },
-  { kw: 'la liga', weight: 98, key: 'auto' },
-  { kw: 'laliga', weight: 98, key: 'auto' },
-  { kw: 'serie a', weight: 98, key: 'auto' },
-  { kw: 'bundesliga', weight: 98, key: 'auto' },
-  { kw: 'ligue 1', weight: 95, key: 'auto' },
-  { kw: 'şampiyonlar ligi', weight: 100, key: 'auto' },
-  { kw: 'avrupa ligi', weight: 96, key: 'auto' },
-  { kw: 'konferans ligi', weight: 92, key: 'auto' },
-  { kw: 'championship', weight: 88, key: 'auto' },
-  { kw: 'eredivisie', weight: 88, key: 'auto' },
-  { kw: 'liga portugal', weight: 88, key: 'auto' },
-  { kw: 'portekiz', weight: 85, key: 'auto' },
-  { kw: 'belçika', weight: 82, key: 'auto' },
-  { kw: 'pro league', weight: 82, key: 'auto' },
-  { kw: 'iskoçya', weight: 80, key: 'auto' },
-  { kw: 'avusturya', weight: 80, key: 'auto' },
-  { kw: 'isviçre', weight: 78, key: 'auto' },
-  { kw: '2. bundesliga', weight: 82, key: 'auto' },
-  { kw: 'serie b', weight: 78, key: 'auto' }
+const ALLOWED_LEAGUES = [
+  { kw: 'süper lig', weight: 100 },
+  { kw: '1. lig', weight: 92 },
+  { kw: 'premier lig', weight: 100 },
+  { kw: 'premier league', weight: 100 },
+  { kw: 'la liga', weight: 98 },
+  { kw: 'laliga', weight: 98 },
+  { kw: 'serie a', weight: 98 },
+  { kw: 'bundesliga', weight: 98 },
+  { kw: 'ligue 1', weight: 96 },
+  { kw: 'şampiyonlar ligi', weight: 100 },
+  { kw: 'avrupa ligi', weight: 96 },
+  { kw: 'konferans ligi', weight: 92 },
+  { kw: 'championship', weight: 88 },
+  { kw: 'eredivisie', weight: 88 },
+  { kw: 'liga portugal', weight: 88 },
+  { kw: 'portekiz', weight: 86 },
+  { kw: 'pro league', weight: 84 },
+  { kw: 'jupiler', weight: 84 },
+  { kw: 'premiership', weight: 82 },
+  { kw: '2. bundesliga', weight: 84 },
+  { kw: 'a-lig', weight: 80 },
+  { kw: 'a-league', weight: 80 },
+  { kw: 'k lig', weight: 80 },
+  { kw: 'k-league', weight: 80 },
+  { kw: 'j1', weight: 80 }
+];
+
+const BLOCKED_KEYWORDS = [
+  'kadın', 'women', 'u19', 'u20', 'u21', 'u23', 'rezerv', 'reserve',
+  'genç', 'youth', 'amatör', 'bölgesel', '3. lig', '2. lig', 'liga 2',
+  'liga 3', 'primera b', 'nacional b', 'oberliga', 'regionalliga', 'serie c', 'serie d'
 ];
 
 function getIstanbulDateStr() {
@@ -43,13 +51,15 @@ function formatIstanbulTime(unixSec) {
 
 function getLeagueWeight(leagueName) {
   const n = (leagueName || '').toLowerCase();
-  if (n.includes('kadın') || n.includes('women') || n.includes('u19') || n.includes('u21') || n.includes('rezerv')) {
-    return 0;
+  if (!n) return 0;
+  for (const bk of BLOCKED_KEYWORDS) {
+    if (n.includes(bk)) return 0;
   }
-  for (const item of TOP_LEAGUE_KEYWORDS) {
+  for (const item of ALLOWED_LEAGUES) {
     if (n.includes(item.kw)) return item.weight;
   }
-  return 40;
+  // Bilinmeyen / düşük profilli ligleri kesinlikle alma!
+  return 0;
 }
 
 function extractOdds(markets) {
@@ -289,7 +299,7 @@ function buildLivePicksAndComment(home, away, leagueName, mk, odds) {
 module.exports = async function handler(req, res) {
   try {
     const dateStr = (req.query && req.query.date) || getIstanbulDateStr();
-    res.setHeader('Cache-Control', 's-maxage=90, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 's-maxage=45, stale-while-revalidate=30');
     res.setHeader('Access-Control-Allow-Origin', '*');
 
     const hdr = {
@@ -314,20 +324,29 @@ module.exports = async function handler(req, res) {
       if (m.iddaaCode) mkByIddaaCode.set(Number(m.iddaaCode), m);
     }
 
-    // 1) CANLI OYNANAN MAÇLARI TARA VE EN İYİLERİNİ SEÇ
+    // 1) SADECE SEÇKİN LİGLERDEKİ EN MANTIKLI CANLI MAÇLARI SEÇ (15'-72' arası)
     const liveCandidates = [];
     for (const ev of iddaaLiveEvents) {
       const mk = mkByIddaaCode.get(Number(ev.i));
       if (!mk || mk.state !== 'live') continue;
-      const compName = mkComps[mk.competitionId]?.name || 'Canlı Lig';
+      const compName = mkComps[mk.competitionId]?.name || '';
       const lw = getLeagueWeight(compName);
-      if (lw === 0) continue;
+      if (lw < 80) continue; // Sadece üst düzey, güvenilir ligler!
+
+      // Dakika filtresi: 15. dk öncesi ve 72. dk sonrası riskli canlıları alma
+      const isHT = mk.substate === 'halfTime' || mk.statusBoxContent === 'İY';
+      let liveMin = isHT ? 45 : null;
+      if (liveMin === null && mk.periodStart) {
+        const elapsed = Math.floor((Date.now() - Number(mk.periodStart)) / 60000);
+        liveMin = (Number(mk.periodId) === 2 ? 45 : 0) + Math.max(0, elapsed);
+      }
+      if (liveMin !== null && (liveMin < 12 || liveMin > 74)) continue;
 
       const liveOdds = extractLiveOdds(ev.m);
       const homeName = mk.homeTeam?.name || ev.hn;
       const awayName = mk.awayTeam?.name || ev.an;
       const { picks, score, comment } = buildLivePicksAndComment(homeName, awayName, compName, mk, liveOdds);
-      if (picks.length === 0 || score < 30) continue;
+      if (picks.length === 0 || score < 38) continue; // Sadece yüksek güvenli canlı fırsatlar!
 
       liveCandidates.push({
         _score: lw + score,
@@ -359,10 +378,10 @@ module.exports = async function handler(req, res) {
     }
 
     liveCandidates.sort((a, b) => b._score - a._score);
-    const selectedLive = liveCandidates.slice(0, 8);
+    const selectedLive = liveCandidates.slice(0, 5);
     selectedLive.forEach(x => delete x._score);
 
-    // 2) MAÇ ÖNCESİ TÜM BÜLTENİ TARA VE EN İYİLERİNİ SEÇ
+    // 2) MAÇ ÖNCESİ BÜLTENDEN SADECE EN MANTIKLI ÜST DÜZEY MAÇLARI SEÇ (Max 10)
     const candidates = [];
 
     for (const ev of iddaaEvents) {
@@ -382,7 +401,7 @@ module.exports = async function handler(req, res) {
         compName,
         odds
       );
-      if (picks.length === 0 || score < 24) continue;
+      if (picks.length === 0 || score < 35) continue;
 
       const totalScore = leagueWeight + score;
       const homeName = mk.homeTeam?.name || ev.hn;
@@ -423,9 +442,9 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // En yüksek puanlı en iyi 20 maç öncesi + 8 canlı maçı birleştir
+    // En yüksek puanlı en fazla 10 seçkin maç öncesi + 5 canlı maçı birleştir
     candidates.sort((a, b) => b._score - a._score);
-    const selectedPre = candidates.slice(0, 20).sort((a, b) => a.time.localeCompare(b.time));
+    const selectedPre = candidates.slice(0, 10).sort((a, b) => a.time.localeCompare(b.time));
     selectedPre.forEach(x => delete x._score);
 
     const allSelected = [...selectedLive, ...selectedPre];

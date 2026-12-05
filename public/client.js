@@ -810,10 +810,10 @@
   document.getElementById('btnCloseCoupon')?.addEventListener('click', closeCouponDrawer);
   couponBackdrop?.addEventListener('click', closeCouponDrawer);
 
-  // Başlat — Otomatik canlı+bülten tarama (2 dk) + Canlı skor senkronizasyonu (8 sn)
+  // Başlat — Sürekli canlı+bülten tarama (60 sn) + Canlı skor senkronizasyonu (8 sn)
   renderAll();
   syncAutoPicks();
   syncLiveScores();
   setInterval(syncLiveScores, 8000);
-  setInterval(syncAutoPicks, 120000);
+  setInterval(syncAutoPicks, 60000);
 })();

@@ -513,6 +513,24 @@
       return;
     }
 
+    // Canlı maçlar en üstte, sonra başlama saatine göre (13:30 -> 23:30), bitenler en altta
+    const statusOrder = (st) => (st === 'inprogress' ? 0 : st === 'notstarted' ? 1 : 2);
+    const timeToMin = (t) => {
+      if (!t || t === 'CANLI') return 0;
+      const p = String(t).split(':');
+      if (p.length !== 2) return 9999;
+      return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0);
+    };
+
+    filtered.sort((a, b) => {
+      const la = getEffectiveLive(a.id);
+      const lb = getEffectiveLive(b.id);
+      const oa = statusOrder(la.status);
+      const ob = statusOrder(lb.status);
+      if (oa !== ob) return oa - ob;
+      return timeToMin(a.time) - timeToMin(b.time);
+    });
+
     container.innerHTML = filtered.map(m => {
       const live = getEffectiveLive(m.id);
       const primary = m.picks.find(p => p.primary) || m.picks[0];

@@ -92,7 +92,7 @@
   function setSyncUI(type, text) {
     const badge = document.getElementById('syncBadge');
     const txt = document.getElementById('syncText');
-    badge.className = `sync-badge sync-${type}`;
+    badge.className = `sync-status sync-${type}`;
     txt.textContent = text;
   }
 
@@ -110,7 +110,7 @@
 
   function loadLockedAutoMatches() {
     try {
-      const raw = localStorage.getItem(`iddaa_locked_auto_${TODAY_STR}`);
+      const raw = localStorage.getItem(`iddaa_locked_auto_v2_${TODAY_STR}`);
       return raw ? JSON.parse(raw) : {};
     } catch {
       return {};
@@ -119,7 +119,7 @@
 
   function saveLockedAutoMatches(map) {
     try {
-      localStorage.setItem(`iddaa_locked_auto_${TODAY_STR}`, JSON.stringify(map));
+      localStorage.setItem(`iddaa_locked_auto_v2_${TODAY_STR}`, JSON.stringify(map));
     } catch {}
   }
 
@@ -172,8 +172,8 @@
       const tabLive = document.getElementById('tabLive');
       const tabAuto = document.getElementById('tabAuto');
       if (tabAll) tabAll.textContent = `Tümü (${MATCHES.length})`;
-      if (tabLive) tabLive.textContent = `Canlı Maçlar (${liveCount})`;
-      if (tabAuto) tabAuto.textContent = `Otomatik Seçimler (${autoCount})`;
+      if (tabLive) tabLive.textContent = `Canlı (${liveCount})`;
+      if (tabAuto) tabAuto.textContent = `Seçili Bülten (${autoCount})`;
 
       const sub = document.getElementById('headerSubtitle');
       if (sub) {
@@ -235,7 +235,7 @@
 
       state.matchedCount = matched;
       const now = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      setSyncUI('ok', `Canlı Akış Aktif (${matched}/${MATCHES.length}) · ${now}`);
+      setSyncUI('ok', `Canlı · ${now}`);
       renderAll();
 
       // Eğer bir maçın istatistik penceresi açıksa onu da otomatik güncelle
@@ -583,14 +583,14 @@
       else if (primaryEval.state === 'LOST' || primaryEval.state === 'LOSING') cardAccent = 'card-lost';
       if (m.trap) cardAccent += ' card-trap';
 
-      let minuteHtml = `<span class="minute-pill">${m.time}</span>`;
+      let minuteHtml = `<span class="minute-text">${m.time}</span>`;
       if (live.status === 'inprogress') {
         const minLabel = live.statusDesc === 'Devre Arası'
-          ? 'Devre Arası'
-          : (live.minute ? `${live.minute}'` : 'Oynanıyor');
-        minuteHtml = `<span class="minute-pill is-live">CANLI · ${minLabel}</span>`;
+          ? 'Devre arası'
+          : (live.minute ? `${live.minute}'` : 'Canlı');
+        minuteHtml = `<span class="minute-text is-live"><span class="live-dot"></span>${minLabel}</span>`;
       } else if (live.status === 'finished') {
-        minuteHtml = `<span class="minute-pill is-ft">MAÇ SONU</span>`;
+        minuteHtml = `<span class="minute-text is-ft">Maç sonu</span>`;
       }
 
       const hScore = live.status === 'notstarted' ? '—' : (live.homeScore ?? 0);
@@ -598,13 +598,13 @@
 
       const substats = [];
       if (live.htHome !== null && live.htHome !== undefined && live.status !== 'notstarted') {
-        substats.push(`İY: ${live.htHome}-${live.htAway}`);
+        substats.push(`İY ${live.htHome}-${live.htAway}`);
       }
       if (live.cornersHome !== null && live.cornersHome !== undefined) {
-        substats.push(`Korner: ${live.cornersHome}-${live.cornersAway}`);
+        substats.push(`Korner ${live.cornersHome}-${live.cornersAway}`);
       }
       if (live.cardsHome !== null && live.cardsHome !== undefined) {
-        substats.push(`Kart: ${live.cardsHome}-${live.cardsAway}`);
+        substats.push(`Kart ${live.cardsHome}-${live.cardsAway}`);
       }
 
       const picksHtml = m.picks.map(p => {
@@ -615,16 +615,17 @@
         const liveOddHtml = curLiveOdd
           ? `<span class="live-odd-mini" title="Anlık canlı oran">Canlı ${curLiveOdd.toFixed(2)}</span>`
           : '';
+        const statusLabel = ev.label === 'TUTTU' ? 'Tuttu' : ev.label === 'YATTI' ? 'Yattı' : ev.label;
         return `
-          <div class="pick-row ${p.primary ? 'is-primary' : ''}" data-add-match="${m.id}" data-add-label="${p.label}" data-add-odd="${p.odd}" data-add-rule="${p.rule}" title="Kuponuma eklemek için tıkla">
+          <div class="pick-row ${p.primary ? 'is-primary' : ''}" data-add-match="${m.id}" data-add-label="${p.label}" data-add-odd="${p.odd}" data-add-rule="${p.rule}" title="Kupona ekle">
             <div class="pick-left">
-              ${p.primary ? '<span class="pick-tag">ANA</span>' : ''}
+              ${p.primary ? '<span class="pick-tag">Ana</span>' : ''}
               <span class="pick-label">${p.label}</span>
             </div>
             <div class="pick-right">
               <span class="odd-val">${p.odd.toFixed(2)}</span>
               ${liveOddHtml}
-              <span class="status-pill ${statusClass(ev.state)}">${ev.label}</span>
+              <span class="status-text ${statusClass(ev.state)}">${statusLabel}</span>
             </div>
           </div>
         `;
@@ -632,15 +633,14 @@
 
       const isOpen = state.expandedIds.has(m.id);
       const comment = COMMENTS[m.id] || m.injuries;
+      const noteText = m.trap ? 'Dikkat' : '';
 
       return `
-        <article class="match-card ${cardAccent}">
+        <article class="match-card">
           <div class="match-head">
             <div class="match-meta">
               <span class="league-tag">${leagueName}</span>
-              <span>&middot;</span>
-              <span>${m.time}</span>
-              ${featuredText ? `<span class="badge-featured ${m.trap ? 'badge-trap' : ''}">${featuredText}</span>` : ''}
+              ${noteText ? `<span class="meta-note">· ${noteText}</span>` : ''}
             </div>
             <div class="match-live-info">
               ${minuteHtml}
@@ -648,7 +648,7 @@
           </div>
 
           <div class="match-body">
-            <div class="scoreboard" data-open-stats="${m.id}" title="Canlı maç istatistiklerini görmek için tıkla">
+            <div class="scoreboard" data-open-stats="${m.id}" title="Canlı istatistikleri aç">
               <div class="team-row">
                 <span class="team-name">${m.home}</span>
                 <span class="team-score">${hScore}</span>
@@ -658,20 +658,19 @@
                 <span class="team-score">${aScore}</span>
               </div>
               ${substats.length ? `<div class="live-substats">${substats.map(s => `<span>${s}</span>`).join('')}</div>` : ''}
-              <div class="scoreboard-hint">Canlı istatistikler için maça tıkla &rarr;</div>
             </div>
             <div class="picks-grid">${picksHtml}</div>
           </div>
 
           <div class="match-comment">
-            <span class="match-comment-label">Maç Yorumu</span>${comment}
+            <span class="match-comment-label">Yorum:</span>${comment}
           </div>
 
           <div class="match-foot">
-            <span>${m.standings}</span>
+            <span class="foot-standings">${m.standings}</span>
             <div class="foot-actions">
-              <button class="btn-xs" data-open-stats="${m.id}">İstatistikler</button>
-              <button class="btn-xs" data-toggle-details="${m.id}">${isOpen ? '− Oranları Gizle' : '+ Tüm Oranlar'}</button>
+              <button class="btn-link" data-open-stats="${m.id}">İstatistikler</button>
+              <button class="btn-link" data-toggle-details="${m.id}">${isOpen ? 'Oranları gizle' : 'Tüm oranlar'}</button>
             </div>
           </div>
 
@@ -704,9 +703,9 @@
     const badgeEl = document.getElementById('couponStatusBadge');
 
     if (legs.length === 0) {
-      legsEl.innerHTML = `<div class="empty-state">Kendi kuponunu oluşturmak için herhangi bir maçtaki tahmine veya (+) oran kutucuğuna tıkla.</div>`;
-      badgeEl.className = 'status-pill status-pending';
-      badgeEl.textContent = 'BOŞ';
+      legsEl.innerHTML = `<div class="empty-state">Kendi kuponunu oluşturmak için herhangi bir maçtaki tahmine veya orana tıkla.</div>`;
+      badgeEl.className = 'status-text status-pending';
+      badgeEl.textContent = 'Boş';
       document.getElementById('couponTotalOdd').textContent = '1.00';
       document.getElementById('couponPayout').textContent = '0.00 TL';
       return;
@@ -729,7 +728,8 @@
 
       const scoreText = live.status === 'notstarted'
         ? m.time
-        : `${live.homeScore ?? 0}-${live.awayScore ?? 0} (${live.status === 'finished' ? 'MS' : (live.minute ? live.minute + "'" : 'CANLI')})`;
+        : `${live.homeScore ?? 0}-${live.awayScore ?? 0} (${live.status === 'finished' ? 'MS' : (live.minute ? live.minute + "'" : 'Canlı')})`;
+      const statusLabel = ev.label === 'TUTTU' ? 'Tuttu' : ev.label === 'YATTI' ? 'Yattı' : ev.label;
 
       return `
         <div class="coupon-leg">
@@ -741,28 +741,28 @@
             </div>
           </div>
           <div class="leg-bottom">
-            <span><strong>${leg.label}</strong> &middot; <span class="mono">${Number(leg.odd).toFixed(2)}</span></span>
-            <span class="status-pill ${statusClass(ev.state)}">${ev.label}</span>
+            <span><strong>${leg.label}</strong> · <span class="mono">${Number(leg.odd).toFixed(2)}</span></span>
+            <span class="status-text ${statusClass(ev.state)}">${statusLabel}</span>
           </div>
         </div>
       `;
     }).join('');
 
     if (anyLost) {
-      badgeEl.className = 'status-pill status-lost';
-      badgeEl.textContent = 'YATTI';
+      badgeEl.className = 'status-text status-lost';
+      badgeEl.textContent = 'Yattı';
     } else if (allWon) {
-      badgeEl.className = 'status-pill status-won';
-      badgeEl.textContent = 'KUPON TUTTU!';
+      badgeEl.className = 'status-text status-won';
+      badgeEl.textContent = 'Tuttu';
     } else if (anyLosing) {
-      badgeEl.className = 'status-pill status-losing';
-      badgeEl.textContent = 'RİSKLİ / GERİDE';
+      badgeEl.className = 'status-text status-losing';
+      badgeEl.textContent = 'Geride';
     } else if (anyStarted) {
-      badgeEl.className = 'status-pill status-winning';
-      badgeEl.textContent = 'CANLIDA TUTUYOR';
+      badgeEl.className = 'status-text status-winning';
+      badgeEl.textContent = 'Tutuyor';
     } else {
-      badgeEl.className = 'status-pill status-pending';
-      badgeEl.textContent = 'BEKLİYOR';
+      badgeEl.className = 'status-text status-pending';
+      badgeEl.textContent = 'Bekliyor';
     }
 
     const stake = Number(state.stake) || 0;

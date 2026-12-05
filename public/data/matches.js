@@ -1236,7 +1236,7 @@ window.MATCHES_DATA = [
 window.PRESET_COUPONS = [
   {
     id: "banko",
-    name: "Süper Banko (+) Kuponu",
+    name: "Banko kuponu",
     legs: [
       { matchId: 25, label: "MS 2 ve 1.5 Üst", odd: 1.68, rule: "MS2_15U" },
       { matchId: 13, label: "MS 2 ve 1.5 Üst", odd: 1.48, rule: "MS2_15U" },
@@ -1246,34 +1246,24 @@ window.PRESET_COUPONS = [
     ]
   },
   {
-    id: "degerli",
-    name: "Yüksek Değer (+) Kuponu",
-    legs: [
-      { matchId: 25, label: "MS 2 ve 2.5 Üst", odd: 1.98, rule: "MS2_25U" },
-      { matchId: 8,  label: "MS 1 ve KG Yok", odd: 1.96, rule: "MS1_KGYOK" },
-      { matchId: 14, label: "MS 2 ve KG Var", odd: 1.98, rule: "MS2_KGVAR" },
-      { matchId: 22, label: "Dep 0.5 Üst", odd: 1.57, rule: "DEP_05_U" },
-      { matchId: 16, label: "ÇŞ 1-0", odd: 1.28, rule: "CS_10" }
-    ]
-  },
-  {
-    id: "korner_kart",
-    name: "Korner & Kart Özel Kuponu",
-    legs: [
-      { matchId: 1,  label: "4.5 Kart Üst", odd: 1.41, rule: "KART_45_U" },
-      { matchId: 2,  label: "En Çok Kart: 2", odd: 1.48, rule: "EN_COK_KART_2" },
-      { matchId: 13, label: "En Çok Kart: 1", odd: 1.55, rule: "EN_COK_KART_1" },
-      { matchId: 16, label: "9.5 Korner Üst", odd: 1.36, rule: "KORNER_95_U" },
-      { matchId: 3,  label: "8.5 Korner Üst", odd: 1.20, rule: "KORNER_85_U" }
-    ]
-  },
-  {
-    id: "surpriz",
-    name: "Değerli MS Kuponu",
+    id: "yuksek",
+    name: "Yüksek oran kuponu",
     legs: [
       { matchId: 6,  label: "MS 2", odd: 2.10, rule: "MS_2" },
       { matchId: 16, label: "MS 1", odd: 2.09, rule: "MS_1" },
-      { matchId: 27, label: "MS 2", odd: 2.08, rule: "MS_2" }
+      { matchId: 27, label: "MS 2", odd: 2.08, rule: "MS_2" },
+      { matchId: 25, label: "MS 2 ve 2.5 Üst", odd: 1.98, rule: "MS2_25U" }
+    ]
+  },
+  {
+    id: "karisik",
+    name: "Karışık kupon",
+    legs: [
+      { matchId: 8,  label: "MS 1 ve KG Yok", odd: 1.96, rule: "MS1_KGYOK" },
+      { matchId: 14, label: "MS 2 ve KG Var", odd: 1.98, rule: "MS2_KGVAR" },
+      { matchId: 1,  label: "4.5 Kart Üst", odd: 1.41, rule: "KART_45_U" },
+      { matchId: 16, label: "9.5 Korner Üst", odd: 1.36, rule: "KORNER_95_U" },
+      { matchId: 34, label: "MS 1", odd: 1.61, rule: "MS_1" }
     ]
   }
 ];

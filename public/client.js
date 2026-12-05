@@ -1,7 +1,7 @@
 (function () {
   let MATCHES = [...(window.MATCHES_DATA || [])];
   const COMMENTS = { ...(window.MATCH_COMMENTS || {}) };
-  const PRESET_COUPONS = window.PRESET_COUPONS || [];
+  let PRESET_COUPONS = [...(window.PRESET_COUPONS || [])];
   const Evaluator = window.BetEvaluator;
 
   const CURATED_DATE = '2026-12-05';
@@ -17,6 +17,7 @@
 
   if (!IS_CURATED_DAY) {
     MATCHES = [];
+    PRESET_COUPONS = [];
   }
 
   const LEAGUE_TR = {
@@ -217,7 +218,12 @@
       if (lockedChanged) saveLockedAutoMatches(lockedAutoMap);
       if (livePickChanged) saveLockedLivePicks(lockedLivePicksMap);
 
-      const autoCount = MATCHES.filter(m => m.leagueKey === 'auto').length;
+      // Yeni güne geçildiğinde günün otomatik Banko / Yüksek Oran / Karışık kuponlarını yükle
+      if (!IS_CURATED_DAY && Array.isArray(json.autoCoupons) && json.autoCoupons.length > 0 && PRESET_COUPONS.length === 0) {
+        PRESET_COUPONS = json.autoCoupons;
+      }
+
+      const autoCount = MATCHES.filter(m => m.isAutoBulletin || m.leagueKey === 'auto').length;
       const liveCount = MATCHES.filter(m => m.leagueKey === 'canli_test' || m.picks.some(p => p.isLivePick)).length;
       const tabAll = document.getElementById('tabAll');
       const tabLive = document.getElementById('tabLive');
@@ -589,6 +595,8 @@
       const live = getEffectiveLive(m.id);
       if (state.leagueFilter === 'canli_test') {
         if (m.leagueKey !== 'canli_test' && !m.picks.some(p => p.isLivePick)) return false;
+      } else if (state.leagueFilter === 'auto') {
+        if (!m.isAutoBulletin && m.leagueKey !== 'auto') return false;
       } else if (state.leagueFilter !== 'all' && m.leagueKey !== state.leagueFilter) {
         return false;
       }

@@ -53,6 +53,80 @@ function formatIstanbulTime(unixSec) {
   return `${hh}:${mm}`;
 }
 
+function detectLeagueKey(leagueName, countryName) {
+  const n = (leagueName || '').toLowerCase();
+  const c = (countryName || '').toLowerCase();
+  if (c.includes('türkiye') && n.includes('süper lig')) return 'superlig';
+  if (c.includes('türkiye') && n.includes('1. lig')) return '1lig';
+  if (c.includes('ingiltere') && n.includes('premier')) return 'pl';
+  if (c.includes('fransa') && n.includes('ligue 1')) return 'ligue1';
+  if (c.includes('italya') && n.includes('serie a')) return 'seriea';
+  if (c.includes('ispanya') && (n.includes('la liga') || n.includes('laliga'))) return 'laliga';
+  if (c.includes('portekiz') && (n.includes('premier') || n.includes('liga portugal'))) return 'portugal';
+  return 'dunya';
+}
+
+function buildAutoCoupons(preMatches) {
+  const bankoLegs = [];
+  const yuksekLegs = [];
+  const karisikLegs = [];
+
+  for (const m of preMatches) {
+    const primary = m.picks[0];
+    if (!primary) continue;
+    const leg = { matchId: m.id, label: primary.label, odd: primary.odd, rule: primary.rule };
+
+    if (primary.odd >= 1.20 && primary.odd <= 1.62 && bankoLegs.length < 5) {
+      bankoLegs.push(leg);
+    }
+    if (primary.odd >= 1.63 && yuksekLegs.length < 4) {
+      yuksekLegs.push(leg);
+    }
+  }
+
+  // Yüksek oran yeterince dolmadıysa en yüksek oranlı ikincil tahminlerden tamamla
+  if (yuksekLegs.length < 3) {
+    const used = new Set(yuksekLegs.map(l => l.matchId));
+    for (const m of preMatches) {
+      if (used.has(m.id)) continue;
+      const alt = m.picks.find(p => p.odd >= 1.60) || m.picks[0];
+      if (alt && yuksekLegs.length < 4) {
+        yuksekLegs.push({ matchId: m.id, label: alt.label, odd: alt.odd, rule: alt.rule });
+        used.add(m.id);
+      }
+    }
+  }
+
+  // Karışık kupon: farklı bahis türlerinden (MS, KG Var, 2.5 Üst, MS+Üst) dengeli 4-5 maç
+  const seenRules = new Set();
+  const usedKarisik = new Set();
+  for (const m of preMatches) {
+    for (const p of m.picks) {
+      if (usedKarisik.has(m.id)) break;
+      if (!seenRules.has(p.rule) && p.odd >= 1.25 && p.odd <= 2.15 && karisikLegs.length < 5) {
+        karisikLegs.push({ matchId: m.id, label: p.label, odd: p.odd, rule: p.rule });
+        seenRules.add(p.rule);
+        usedKarisik.add(m.id);
+      }
+    }
+  }
+  for (const m of preMatches) {
+    if (karisikLegs.length >= 4) break;
+    if (usedKarisik.has(m.id)) continue;
+    const p = m.picks[0];
+    if (p) {
+      karisikLegs.push({ matchId: m.id, label: p.label, odd: p.odd, rule: p.rule });
+      usedKarisik.add(m.id);
+    }
+  }
+
+  return [
+    { id: 'banko', name: 'Banko kuponu', legs: bankoLegs },
+    { id: 'yuksek', name: 'Yüksek oran kuponu', legs: yuksekLegs },
+    { id: 'karisik', name: 'Karışık kupon', legs: karisikLegs }
+  ];
+}
+
 function getLeagueWeight(leagueName, countryName) {
   const n = (leagueName || '').toLowerCase();
   const c = (countryName || '').toLowerCase();
@@ -414,13 +488,16 @@ module.exports = async function handler(req, res) {
       const homeName = mk.homeTeam?.name || ev.hn;
       const awayName = mk.awayTeam?.name || ev.an;
 
+      const leagueKey = detectLeagueKey(compName, countryName);
+
       candidates.push({
         _score: totalScore,
         id: 100000 + Number(ev.i),
         iddaaCode: Number(ev.i),
         league: compName,
-        leagueKey: 'auto',
-        country: mkComps[mk.competitionId]?.country?.name || '',
+        leagueKey,
+        isAutoBulletin: true,
+        country: countryName,
         time: formatIstanbulTime(ev.d),
         home: homeName,
         away: awayName,
@@ -449,11 +526,12 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // En yüksek puanlı en fazla 6 seçkin maç öncesi + 4 canlı maçı birleştir
+    // En yüksek puanlı en fazla 16 seçkin bülten maçı + 4 canlı fırsat
     candidates.sort((a, b) => b._score - a._score);
-    const selectedPre = candidates.slice(0, 6).sort((a, b) => a.time.localeCompare(b.time));
+    const selectedPre = candidates.slice(0, 16).sort((a, b) => a.time.localeCompare(b.time));
     selectedPre.forEach(x => delete x._score);
 
+    const autoCoupons = buildAutoCoupons(selectedPre);
     const allSelected = [...selectedLive, ...selectedPre];
 
     return res.status(200).json({
@@ -463,7 +541,8 @@ module.exports = async function handler(req, res) {
       liveScanned: iddaaLiveEvents.length,
       liveSelected: selectedLive.length,
       selectedCount: allSelected.length,
-      matches: allSelected
+      matches: allSelected,
+      autoCoupons
     });
   } catch (err) {
     return res.status(200).json({ ok: false, error: err.message || 'Bülten tarama hatası', matches: [] });

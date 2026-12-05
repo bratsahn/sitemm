@@ -305,6 +305,7 @@
       }
 
       let matched = 0;
+      let historyChanged = false;
       for (const m of MATCHES) {
         const found = events.find(ev =>
           teamMatches(ev.homeTeam?.name, m.aliasesHome) &&
@@ -333,8 +334,12 @@
             cardsAway: found.stats?.cardsAway ?? prev.cardsAway ?? null,
             liveOdds: found.liveOdds || prev.liveOdds || null
           };
+          if (recordLiveOddsHistory(m, state.liveData[m.id])) {
+            historyChanged = true;
+          }
         }
       }
+      if (historyChanged) saveOddsHistory(oddsHistoryMap);
 
       state.matchedCount = matched;
       const now = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });

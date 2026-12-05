@@ -108,6 +108,36 @@
     return { status: type, statusDesc: desc, minute };
   }
 
+  function loadLockedAutoMatches() {
+    try {
+      const raw = localStorage.getItem(`iddaa_locked_auto_${TODAY_STR}`);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveLockedAutoMatches(map) {
+    try {
+      localStorage.setItem(`iddaa_locked_auto_${TODAY_STR}`, JSON.stringify(map));
+    } catch {}
+  }
+
+  const lockedAutoMap = loadLockedAutoMatches();
+
+  // Sayfa yenilendiğinde daha önce yakalanmış otomatik maçları ilk verilen oranlarıyla geri yükle
+  for (const saved of Object.values(lockedAutoMap)) {
+    const exists = MATCHES.some(existing =>
+      (teamMatches(saved.home, existing.aliasesHome) && teamMatches(saved.away, existing.aliasesAway)) ||
+      existing.id === saved.id
+    );
+    if (!exists) {
+      if (saved.leagueKey === 'canli_test') MATCHES.unshift(saved);
+      else MATCHES.push(saved);
+      if (saved.comment) COMMENTS[saved.id] = saved.comment;
+    }
+  }
+
   async function syncAutoPicks() {
     try {
       const res = await fetch(`/api/auto-picks?date=${TODAY_STR}`);
@@ -115,18 +145,26 @@
       if (!json.ok || !Array.isArray(json.matches)) return;
 
       let added = 0;
+      let lockedChanged = false;
       for (const am of json.matches) {
         const exists = MATCHES.some(existing =>
           (teamMatches(am.home, existing.aliasesHome) && teamMatches(am.away, existing.aliasesAway)) ||
           existing.id === am.id
         );
         if (!exists) {
-          if (am.leagueKey === 'canli_test') MATCHES.unshift(am);
-          else MATCHES.push(am);
-          if (am.comment) COMMENTS[am.id] = am.comment;
+          // İlk kez eklendiği andaki tahmin ve oranları kalıcı olarak kilitle!
+          const lockedCopy = lockedAutoMap[am.id] || am;
+          if (!lockedAutoMap[am.id]) {
+            lockedAutoMap[am.id] = lockedCopy;
+            lockedChanged = true;
+          }
+          if (lockedCopy.leagueKey === 'canli_test') MATCHES.unshift(lockedCopy);
+          else MATCHES.push(lockedCopy);
+          if (lockedCopy.comment) COMMENTS[lockedCopy.id] = lockedCopy.comment;
           added++;
         }
       }
+      if (lockedChanged) saveLockedAutoMatches(lockedAutoMap);
 
       const autoCount = MATCHES.filter(m => m.leagueKey === 'auto').length;
       const liveCount = MATCHES.filter(m => m.leagueKey === 'canli_test').length;

@@ -26,16 +26,28 @@ module.exports = async function handler(req, res) {
     if (mackolik.ok) {
       const events = mackolik.data.events.map(ev => ({ ...ev, stats: { ...(ev.stats || {}) } }));
       if (espn.ok && Array.isArray(espn.data?.events)) {
-        const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const STOP = new Set(['fc','sc','sk','fk','ac','cf','cd','rc','as','us','sv','tsg','vfb','rb','ws','st','afc','cfc','de','la','le','el','al','club','sport','sportif','faaliyetler','spor','united','city','town','real']);
+        const tokens = (s) => (s || '')
+          .toLowerCase()
+          .replace(/ı/g, 'i').replace(/İ/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+          .replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c')
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9 ]/g, ' ')
+          .split(/\s+/)
+          .filter(w => w.length >= 3 && !STOP.has(w));
+
+        const fuzzyMatch = (a, b) => {
+          const ta = tokens(a);
+          const tb = tokens(b);
+          if (ta.length === 0 || tb.length === 0) return false;
+          return ta.some(wa => tb.some(wb => wa === wb || (wa.length >= 4 && wb.includes(wa)) || (wb.length >= 4 && wa.includes(wb))));
+        };
+
         for (const ev of events) {
-          const eh = norm(ev.homeTeam?.name);
-          const ea = norm(ev.awayTeam?.name);
-          const espnMatch = espn.data.events.find(x => {
-            const xh = norm(x.homeTeam?.name);
-            const xa = norm(x.awayTeam?.name);
-            return (xh.includes(eh.slice(0, 5)) || eh.includes(xh.slice(0, 5))) &&
-                   (xa.includes(ea.slice(0, 5)) || ea.includes(xa.slice(0, 5)));
-          });
+          const espnMatch = espn.data.events.find(x =>
+            fuzzyMatch(ev.homeTeam?.name, x.homeTeam?.name) &&
+            fuzzyMatch(ev.awayTeam?.name, x.awayTeam?.name)
+          );
           if (espnMatch) {
             ev.espnId = espnMatch.espnId;
             ev.espnLeague = espnMatch.espnLeague;

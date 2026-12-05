@@ -44,6 +44,9 @@ module.exports = async function handler(req, res) {
         };
 
         for (const ev of events) {
+          if (iddaaLive.ok && ev.iddaaCode && iddaaLive.map[ev.iddaaCode]) {
+            ev.liveOdds = iddaaLive.map[ev.iddaaCode];
+          }
           const espnMatch = espn.data.events.find(x =>
             fuzzyMatch(ev.homeTeam?.name, x.homeTeam?.name) &&
             fuzzyMatch(ev.awayTeam?.name, x.awayTeam?.name)

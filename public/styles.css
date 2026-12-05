@@ -456,6 +456,17 @@ html, body {
   color: var(--text);
 }
 
+.live-odd-mini {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--live);
+  background: var(--live-bg);
+  padding: 2px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
 /* Durum Rozetleri */
 .status-pill {
   font-size: 10px;

@@ -189,7 +189,8 @@
             cornersHome: found.stats?.cornersHome ?? prev.cornersHome ?? null,
             cornersAway: found.stats?.cornersAway ?? prev.cornersAway ?? null,
             cardsHome: found.stats?.cardsHome ?? prev.cardsHome ?? null,
-            cardsAway: found.stats?.cardsAway ?? prev.cardsAway ?? null
+            cardsAway: found.stats?.cardsAway ?? prev.cardsAway ?? null,
+            liveOdds: found.liveOdds || prev.liveOdds || null
           };
         }
       }
@@ -570,6 +571,12 @@
 
       const picksHtml = m.picks.map(p => {
         const ev = Evaluator.evaluate(p.rule, live);
+        const curLiveOdd = (live.status === 'inprogress' && live.liveOdds && live.liveOdds[p.rule])
+          ? live.liveOdds[p.rule]
+          : null;
+        const liveOddHtml = curLiveOdd
+          ? `<span class="live-odd-mini" title="Anlık canlı oran">Canlı ${curLiveOdd.toFixed(2)}</span>`
+          : '';
         return `
           <div class="pick-row ${p.primary ? 'is-primary' : ''}" data-add-match="${m.id}" data-add-label="${p.label}" data-add-odd="${p.odd}" data-add-rule="${p.rule}" title="Kuponuma eklemek için tıkla">
             <div class="pick-left">
@@ -578,6 +585,7 @@
             </div>
             <div class="pick-right">
               <span class="odd-val">${p.odd.toFixed(2)}</span>
+              ${liveOddHtml}
               <span class="status-pill ${statusClass(ev.state)}">${ev.label}</span>
             </div>
           </div>

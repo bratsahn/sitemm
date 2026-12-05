@@ -458,10 +458,10 @@ module.exports = async function handler(req, res) {
     }
 
     liveCandidates.sort((a, b) => b._score - a._score);
-    const selectedLive = liveCandidates.slice(0, 4);
+    const selectedLive = liveCandidates;
     selectedLive.forEach(x => delete x._score);
 
-    // 2) MAÇ ÖNCESİ SADECE EN MANTIKLI SEÇKİN MAÇLAR (Max 6)
+    // 2) MAÇ ÖNCESİ KALİTE EŞİĞİNİ GEÇEN TÜM MANTIKLI MAÇLAR (Sınır yok, tamamen kalite odaklı)
     const candidates = [];
 
     for (const ev of iddaaEvents) {
@@ -526,9 +526,9 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // En yüksek puanlı en fazla 16 seçkin bülten maçı + 4 canlı fırsat
+    // Kalite eşiğini geçen tüm seçkin bülten maçlarını saat sırasına diz (yapay sınır yok)
     candidates.sort((a, b) => b._score - a._score);
-    const selectedPre = candidates.slice(0, 16).sort((a, b) => a.time.localeCompare(b.time));
+    const selectedPre = candidates.sort((a, b) => a.time.localeCompare(b.time));
     selectedPre.forEach(x => delete x._score);
 
     const autoCoupons = buildAutoCoupons(selectedPre);

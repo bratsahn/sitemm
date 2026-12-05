@@ -995,6 +995,64 @@ html, body {
   color: var(--text-2);
 }
 
+.odds-history-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-2);
+  border-radius: var(--radius-ctrl);
+}
+
+.oh-pick-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.oh-pick-group:last-child { border-bottom: none; padding-bottom: 0; }
+
+.oh-pick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.oh-init {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.oh-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.oh-chip {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.oh-chip strong { color: var(--text); font-weight: 600; }
+.oh-down { color: var(--accent); }
+.oh-up { color: var(--danger); }
+
 .stats-content {
   display: flex;
   flex-direction: column;

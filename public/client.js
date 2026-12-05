@@ -154,6 +154,52 @@
     } catch {}
   }
 
+  function loadOddsHistory() {
+    try {
+      const raw = localStorage.getItem(`iddaa_odds_history_${TODAY_STR}`);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveOddsHistory(map) {
+    try {
+      localStorage.setItem(`iddaa_odds_history_${TODAY_STR}`, JSON.stringify(map));
+    } catch {}
+  }
+
+  const oddsHistoryMap = loadOddsHistory();
+
+  function recordLiveOddsHistory(matchObj, liveObj) {
+    if (!liveObj || liveObj.status !== 'inprogress' || !liveObj.liveOdds) return false;
+    const minStr = liveObj.statusDesc === 'Devre Arası'
+      ? 'İY'
+      : (liveObj.minute ? `${liveObj.minute}'` : 'Canlı');
+    const scoreStr = `${liveObj.homeScore ?? 0}-${liveObj.awayScore ?? 0}`;
+    const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    let changed = false;
+
+    for (const p of (matchObj.picks || [])) {
+      const curOdd = liveObj.liveOdds[p.rule];
+      if (!curOdd) continue;
+      const key = `${matchObj.id}_${p.rule}`;
+      if (!oddsHistoryMap[key]) oddsHistoryMap[key] = [];
+      const arr = oddsHistoryMap[key];
+      const last = arr[arr.length - 1];
+      const prevOdd = last ? last.odd : p.odd;
+
+      // İlk okuma veya oran değiştiğinde kaydet (gereksiz tekrar yok)
+      if (!last || Math.abs(last.odd - curOdd) >= 0.01) {
+        const delta = Number((curOdd - prevOdd).toFixed(2));
+        arr.push({ min: minStr, time: timeStr, score: scoreStr, odd: Number(curOdd), delta });
+        if (arr.length > 30) arr.shift();
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   const lockedLivePicksMap = loadLockedLivePicks();
 
   // Daha önce mevcut maçlara eklenmiş kilitli canlı önerileri geri yükle
@@ -381,6 +427,35 @@
       } else {
         eventsEl.classList.add('hidden');
         eventsEl.innerHTML = '';
+      }
+    }
+
+    const ohBox = document.getElementById('statsOddsHistoryBox');
+    if (ohBox) {
+      const pickGroups = (m.picks || []).map(p => {
+        const arr = oddsHistoryMap[`${m.id}_${p.rule}`] || [];
+        if (arr.length === 0) return null;
+        const chips = arr.map(pt => {
+          const arrow = pt.delta < 0 ? `<span class="oh-down">↓</span>` : pt.delta > 0 ? `<span class="oh-up">↑</span>` : '';
+          return `<span class="oh-chip">${pt.min} (${pt.score}) <strong>${pt.odd.toFixed(2)}</strong>${arrow}</span>`;
+        }).join('');
+        return `
+          <div class="oh-pick-group">
+            <div class="oh-pick-head">
+              <span>${p.label}</span>
+              <span class="oh-init">İlk oran: ${p.odd.toFixed(2)}</span>
+            </div>
+            <div class="oh-list">${chips}</div>
+          </div>
+        `;
+      }).filter(Boolean);
+
+      if (pickGroups.length > 0) {
+        ohBox.classList.remove('hidden');
+        ohBox.innerHTML = `<div class="events-title">Canlı oran geçmişi</div>` + pickGroups.join('');
+      } else {
+        ohBox.classList.add('hidden');
+        ohBox.innerHTML = '';
       }
     }
 

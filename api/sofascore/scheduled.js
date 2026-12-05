@@ -36,9 +36,11 @@ module.exports = async function handler(req, res) {
             return (xh.includes(eh.slice(0, 5)) || eh.includes(xh.slice(0, 5))) &&
                    (xa.includes(ea.slice(0, 5)) || ea.includes(xa.slice(0, 5)));
           });
-          if (espnMatch?.stats) {
-            if (espnMatch.stats.cornersHome !== null) ev.stats.cornersHome = espnMatch.stats.cornersHome;
-            if (espnMatch.stats.cornersAway !== null) ev.stats.cornersAway = espnMatch.stats.cornersAway;
+          if (espnMatch) {
+            ev.espnId = espnMatch.espnId;
+            ev.espnLeague = espnMatch.espnLeague;
+            if (espnMatch.stats?.cornersHome !== null) ev.stats.cornersHome = espnMatch.stats.cornersHome;
+            if (espnMatch.stats?.cornersAway !== null) ev.stats.cornersAway = espnMatch.stats.cornersAway;
           }
         }
       }

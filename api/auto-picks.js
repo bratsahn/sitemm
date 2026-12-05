@@ -47,14 +47,15 @@ function formatIstanbulTime(unixSec) {
 function getLeagueWeight(leagueName, countryName) {
   const n = (leagueName || '').toLowerCase();
   const c = (countryName || '').toLowerCase();
-  if (!n) return 0;
+  if (!n) return 45;
   for (const bk of BLOCKED_KEYWORDS) {
     if (n.includes(bk)) return 0;
   }
   for (const item of ALLOWED_COUNTRY_LEAGUES) {
     if (c.includes(item.country) && n.includes(item.kw)) return item.weight;
   }
-  return 0;
+  // Tüm diğer profesyonel ligleri de tara (öncelik büyük liglerde, ama diğerleri de dahil)
+  return 55;
 }
 
 function extractOdds(markets) {
@@ -327,22 +328,22 @@ module.exports = async function handler(req, res) {
       const compName = mkComps[mk.competitionId]?.name || '';
       const countryName = mkComps[mk.competitionId]?.country?.name || '';
       const lw = getLeagueWeight(compName, countryName);
-      if (lw < 80) continue; // Sadece üst düzey, güvenilir ligler!
+      if (lw === 0) continue;
 
-      // Dakika filtresi: 15. dk öncesi ve 72. dk sonrası riskli canlıları alma
+      // Dakika filtresi: 5. dk öncesi ve 80. dk sonrası aşırı riskli anları alma
       const isHT = mk.substate === 'halfTime' || mk.statusBoxContent === 'İY';
       let liveMin = isHT ? 45 : null;
       if (liveMin === null && mk.periodStart) {
         const elapsed = Math.floor((Date.now() - Number(mk.periodStart)) / 60000);
         liveMin = (Number(mk.periodId) === 2 ? 45 : 0) + Math.max(0, elapsed);
       }
-      if (liveMin !== null && (liveMin < 12 || liveMin > 74)) continue;
+      if (liveMin !== null && (liveMin < 5 || liveMin > 80)) continue;
 
       const liveOdds = extractLiveOdds(ev.m);
       const homeName = mk.homeTeam?.name || ev.hn;
       const awayName = mk.awayTeam?.name || ev.an;
       const { picks, score, comment } = buildLivePicksAndComment(homeName, awayName, compName, mk, liveOdds);
-      if (picks.length === 0 || score < 38) continue; // Sadece yüksek güvenli canlı fırsatlar!
+      if (picks.length === 0 || score < 30) continue;
 
       liveCandidates.push({
         _score: lw + score,
@@ -374,10 +375,10 @@ module.exports = async function handler(req, res) {
     }
 
     liveCandidates.sort((a, b) => b._score - a._score);
-    const selectedLive = liveCandidates.slice(0, 5);
+    const selectedLive = liveCandidates.slice(0, 12);
     selectedLive.forEach(x => delete x._score);
 
-    // 2) MAÇ ÖNCESİ BÜLTENDEN SADECE EN MANTIKLI ÜST DÜZEY MAÇLARI SEÇ (Max 10)
+    // 2) MAÇ ÖNCESİ TÜM LİGLERİ TARA (Max 30 yüksek değerli maç)
     const candidates = [];
 
     for (const ev of iddaaEvents) {
@@ -439,9 +440,9 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // En yüksek puanlı en fazla 10 seçkin maç öncesi + 5 canlı maçı birleştir
+    // En yüksek puanlı en fazla 30 maç öncesi + 12 canlı maçı birleştir
     candidates.sort((a, b) => b._score - a._score);
-    const selectedPre = candidates.slice(0, 10).sort((a, b) => a.time.localeCompare(b.time));
+    const selectedPre = candidates.slice(0, 30).sort((a, b) => a.time.localeCompare(b.time));
     selectedPre.forEach(x => delete x._score);
 
     const allSelected = [...selectedLive, ...selectedPre];

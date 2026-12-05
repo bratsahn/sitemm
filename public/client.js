@@ -176,6 +176,8 @@
           state.liveData[m.id] = {
             apiId: found.id,
             matchSlug: found.matchSlug || prev.matchSlug || null,
+            espnId: found.espnId || prev.espnId || null,
+            espnLeague: found.espnLeague || prev.espnLeague || null,
             source: found.source || 'mackolik',
             status: st.status,
             statusDesc: st.statusDesc,
@@ -290,7 +292,7 @@
 
   async function fetchMatchStats(matchId, silent = false) {
     const live = state.liveData[matchId];
-    if (!live || !live.apiId || live.source !== 'mackolik') {
+    if (!live || (!live.apiId && !live.espnId)) {
       if (state.viewingStatsMatchId === matchId) renderStatsModalBody(matchId, false, null);
       return;
     }
@@ -300,7 +302,12 @@
     }
 
     try {
-      const url = `/api/match-stats?id=${encodeURIComponent(live.apiId)}&slug=${encodeURIComponent(live.matchSlug || 'mac')}`;
+      const params = new URLSearchParams();
+      if (live.apiId) params.set('id', live.apiId);
+      if (live.matchSlug) params.set('slug', live.matchSlug);
+      if (live.espnId) params.set('espnId', live.espnId);
+      if (live.espnLeague) params.set('espnLeague', live.espnLeague);
+      const url = `/api/match-stats?${params.toString()}`;
       const res = await fetch(url);
       const json = await res.json();
       if (json.ok && json.data) {

@@ -218,7 +218,7 @@
       if (livePickChanged) saveLockedLivePicks(lockedLivePicksMap);
 
       const autoCount = MATCHES.filter(m => m.leagueKey === 'auto').length;
-      const liveCount = MATCHES.filter(m => getEffectiveLive(m.id).status === 'inprogress' || m.leagueKey === 'canli_test').length;
+      const liveCount = MATCHES.filter(m => m.leagueKey === 'canli_test' || m.picks.some(p => p.isLivePick)).length;
       const tabAll = document.getElementById('tabAll');
       const tabLive = document.getElementById('tabLive');
       const tabAuto = document.getElementById('tabAuto');
@@ -534,7 +534,7 @@
     document.getElementById('kpiMatched').textContent = `${state.matchedCount} / ${MATCHES.length}`;
     const tabLive = document.getElementById('tabLive');
     if (tabLive) {
-      const liveCount = MATCHES.filter(m => getEffectiveLive(m.id).status === 'inprogress' || m.leagueKey === 'canli_test').length;
+      const liveCount = MATCHES.filter(m => m.leagueKey === 'canli_test' || m.picks.some(p => p.isLivePick)).length;
       tabLive.textContent = `Canlı (${liveCount})`;
     }
   }
@@ -588,7 +588,7 @@
     const filtered = MATCHES.filter(m => {
       const live = getEffectiveLive(m.id);
       if (state.leagueFilter === 'canli_test') {
-        if (live.status !== 'inprogress' && m.leagueKey !== 'canli_test') return false;
+        if (m.leagueKey !== 'canli_test' && !m.picks.some(p => p.isLivePick)) return false;
       } else if (state.leagueFilter !== 'all' && m.leagueKey !== state.leagueFilter) {
         return false;
       }

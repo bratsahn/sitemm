@@ -208,10 +208,88 @@ function buildSmartPicksAndComment(home, away, leagueName, odds) {
   return { picks: picks.slice(0, 3), score, comment };
 }
 
+function extractLiveOdds(markets) {
+  const ms = {};
+  const ou = {};
+  const kg = {};
+  for (const m of (markets || [])) {
+    const outcomes = m.o || [];
+    const getVal = (name) => {
+      const f = outcomes.find(x => String(x.n) === name);
+      return f && Number(f.odd) > 1.05 ? Number(f.odd) : null;
+    };
+    if (m.st === 4) {
+      ms['1'] = getVal('1');
+      ms['0'] = getVal('0');
+      ms['2'] = getVal('2');
+    }
+    if (m.st === 14 && (m.sov === '1.5' || m.sov === '2.5' || m.sov === '3.5')) {
+      const alt = getVal('Alt');
+      const ust = getVal('Üst');
+      if (alt) ou[`${m.sov}A`] = alt;
+      if (ust) ou[`${m.sov}Ü`] = ust;
+    }
+    if (m.st === 131 && getVal('Var') && getVal('Yok')) {
+      kg['Var'] = getVal('Var');
+      kg['Yok'] = getVal('Yok');
+    }
+  }
+  return { ms, ou, kg };
+}
+
+function buildLivePicksAndComment(home, away, leagueName, mk, odds) {
+  const h = Number(mk.score?.home ?? 0);
+  const a = Number(mk.score?.away ?? 0);
+  const total = h + a;
+  const picks = [];
+  let score = 0;
+  let comment = '';
+
+  const { ms, ou, kg } = odds;
+  const m1 = ms['1'], m2 = ms['2'];
+
+  // Canlı 1: 0-0 veya 1 gol varken 1.5 Üst / 2.5 Üst fırsatı
+  if (total === 0 && ou['1.5Ü'] && ou['1.5Ü'] >= 1.30 && ou['1.5Ü'] <= 2.20) {
+    picks.push({ label: '1.5 Üst', odd: ou['1.5Ü'], rule: 'OU_15_U', primary: true });
+    score += 40;
+    comment = `${home} - ${away} maçı şu an 0-0 devam ediyor. Canlı oran akışı maçta gol kilidinin açılacağını ve en az 2 gol çıkabileceğini işaret ediyor (1.5 Üst: ${ou['1.5Ü'].toFixed(2)}).`;
+  } else if (total <= 1 && ou['2.5Ü'] && ou['2.5Ü'] >= 1.35 && ou['2.5Ü'] <= 2.25) {
+    picks.push({ label: '2.5 Üst', odd: ou['2.5Ü'], rule: 'OU_25_U', primary: true });
+    score += 42;
+    comment = `Canlı skoru ${h}-${a} olan mücadelede tempo yüksek. Kalan sürede en az 2 gol daha gelerek 2.5 üst barajının aşılması güçlü seçenek (Oran: ${ou['2.5Ü'].toFixed(2)}).`;
+  } else if (total === 2 && ou['3.5Ü'] && ou['3.5Ü'] >= 1.40 && ou['3.5Ü'] <= 2.30) {
+    picks.push({ label: '3.5 Üst', odd: ou['3.5Ü'], rule: 'OU_35_U', primary: true });
+    score += 36;
+    comment = `Şimdiden 2 gol çıkan ${home} - ${away} (${h}-${a}) maçında hücum temposu sürüyor; 3.5 üst oranı (${ou['3.5Ü'].toFixed(2)}) canlıda değerlendirilebilir.`;
+  }
+
+  // Canlı 2: Tek taraflı gol varken KG Var
+  if (((h > 0 && a === 0) || (a > 0 && h === 0)) && kg['Var'] && kg['Var'] >= 1.30 && kg['Var'] <= 2.15) {
+    picks.push({ label: 'KG Var', odd: kg['Var'], rule: 'KG_VAR', primary: picks.length === 0 });
+    score += 18;
+    if (!comment) {
+      comment = `${home} - ${away} (${h}-${a}) maçında geride olan ekibin baskısıyla karşılıklı gol çıkma olasılığı canlı oranlara yansımış durumda (KG Var: ${kg['Var'].toFixed(2)}).`;
+    }
+  }
+
+  // Canlı 3: Net canlı favori (1.25 - 1.85)
+  if (m1 && m1 >= 1.25 && m1 <= 1.85) {
+    picks.push({ label: 'MS 1', odd: m1, rule: 'MS_1', primary: picks.length === 0 });
+    score += 22;
+    if (!comment) comment = `Canlı akışta ${home} (${h}-${a}) oyun üstünlüğünü oranlara yansıttı; ev sahibi galibiyeti (${m1.toFixed(2)}) öne çıkıyor.`;
+  } else if (m2 && m2 >= 1.25 && m2 <= 1.85) {
+    picks.push({ label: 'MS 2', odd: m2, rule: 'MS_2', primary: picks.length === 0 });
+    score += 22;
+    if (!comment) comment = `Canlı akışta ${away} (${h}-${a}) üstün taraf olarak öne çıkıyor; deplasman galibiyeti (${m2.toFixed(2)}) güçlü seçenek.`;
+  }
+
+  return { picks: picks.slice(0, 3), score, comment };
+}
+
 module.exports = async function handler(req, res) {
   try {
     const dateStr = (req.query && req.query.date) || getIstanbulDateStr();
-    res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 's-maxage=90, stale-while-revalidate=60');
     res.setHeader('Access-Control-Allow-Origin', '*');
 
     const hdr = {
@@ -220,21 +298,71 @@ module.exports = async function handler(req, res) {
       'Referer': 'https://www.mackolik.com/'
     };
 
-    const [iddaaRes, mkRes] = await Promise.all([
+    const [iddaaPreRes, iddaaLiveRes, mkRes] = await Promise.all([
       fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0', { headers: hdr }).then(r => r.json()).catch(() => null),
+      fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=1&version=0', { headers: hdr }).then(r => r.json()).catch(() => null),
       fetch(`https://www.mackolik.com/perform/p0/ajax/components/competition/livescores/json?sports[]=Soccer&matchDate=${dateStr}`, { headers: hdr }).then(r => r.json()).catch(() => null)
     ]);
 
-    const iddaaEvents = iddaaRes?.data?.events || [];
+    const iddaaEvents = iddaaPreRes?.data?.events || [];
+    const iddaaLiveEvents = iddaaLiveRes?.data?.events || [];
     const mkMatches = Object.values(mkRes?.data?.matches || {});
     const mkComps = mkRes?.data?.competitions || {};
 
-    // Mackolik maçlarını iddaaCode ile indeksle
     const mkByIddaaCode = new Map();
     for (const m of mkMatches) {
       if (m.iddaaCode) mkByIddaaCode.set(Number(m.iddaaCode), m);
     }
 
+    // 1) CANLI OYNANAN MAÇLARI TARA VE EN İYİLERİNİ SEÇ
+    const liveCandidates = [];
+    for (const ev of iddaaLiveEvents) {
+      const mk = mkByIddaaCode.get(Number(ev.i));
+      if (!mk || mk.state !== 'live') continue;
+      const compName = mkComps[mk.competitionId]?.name || 'Canlı Lig';
+      const lw = getLeagueWeight(compName);
+      if (lw === 0) continue;
+
+      const liveOdds = extractLiveOdds(ev.m);
+      const homeName = mk.homeTeam?.name || ev.hn;
+      const awayName = mk.awayTeam?.name || ev.an;
+      const { picks, score, comment } = buildLivePicksAndComment(homeName, awayName, compName, mk, liveOdds);
+      if (picks.length === 0 || score < 30) continue;
+
+      liveCandidates.push({
+        _score: lw + score,
+        id: 200000 + Number(ev.i),
+        iddaaCode: Number(ev.i),
+        league: `${compName} (Canlı)`,
+        leagueKey: 'canli_test',
+        country: mkComps[mk.competitionId]?.country?.name || '',
+        time: 'CANLI',
+        home: homeName,
+        away: awayName,
+        aliasesHome: [homeName.toLowerCase(), (ev.hn || '').toLowerCase()].filter(Boolean),
+        aliasesAway: [awayName.toLowerCase(), (ev.an || '').toLowerCase()].filter(Boolean),
+        standings: `${compName} · Canlı Otomatik Analiz`,
+        injuries: comment,
+        comment,
+        trap: false,
+        autoPicked: true,
+        featured: 'CANLI OTOMATİK',
+        odds: {
+          ms: liveOdds.ms,
+          cs: null,
+          ou: Object.keys(liveOdds.ou).length ? liveOdds.ou : null,
+          kg: Object.keys(liveOdds.kg).length ? liveOdds.kg : null,
+          iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+        },
+        picks
+      });
+    }
+
+    liveCandidates.sort((a, b) => b._score - a._score);
+    const selectedLive = liveCandidates.slice(0, 8);
+    selectedLive.forEach(x => delete x._score);
+
+    // 2) MAÇ ÖNCESİ TÜM BÜLTENİ TARA VE EN İYİLERİNİ SEÇ
     const candidates = [];
 
     for (const ev of iddaaEvents) {
@@ -295,17 +423,21 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // En yüksek puanlı en iyi 24 maçı seç, saat sırasına diz
+    // En yüksek puanlı en iyi 20 maç öncesi + 8 canlı maçı birleştir
     candidates.sort((a, b) => b._score - a._score);
-    const selected = candidates.slice(0, 24).sort((a, b) => a.time.localeCompare(b.time));
-    selected.forEach(x => delete x._score);
+    const selectedPre = candidates.slice(0, 20).sort((a, b) => a.time.localeCompare(b.time));
+    selectedPre.forEach(x => delete x._score);
+
+    const allSelected = [...selectedLive, ...selectedPre];
 
     return res.status(200).json({
       ok: true,
       date: dateStr,
-      scannedTotal: iddaaEvents.length,
-      selectedCount: selected.length,
-      matches: selected
+      scannedTotal: iddaaEvents.length + iddaaLiveEvents.length,
+      liveScanned: iddaaLiveEvents.length,
+      liveSelected: selectedLive.length,
+      selectedCount: allSelected.length,
+      matches: allSelected
     });
   } catch (err) {
     return res.status(200).json({ ok: false, error: err.message || 'Bülten tarama hatası', matches: [] });

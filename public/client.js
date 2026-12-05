@@ -121,16 +121,20 @@
           existing.id === am.id
         );
         if (!exists) {
-          MATCHES.push(am);
+          if (am.leagueKey === 'canli_test') MATCHES.unshift(am);
+          else MATCHES.push(am);
           if (am.comment) COMMENTS[am.id] = am.comment;
           added++;
         }
       }
 
       const autoCount = MATCHES.filter(m => m.leagueKey === 'auto').length;
+      const liveCount = MATCHES.filter(m => m.leagueKey === 'canli_test').length;
       const tabAll = document.getElementById('tabAll');
+      const tabLive = document.getElementById('tabLive');
       const tabAuto = document.getElementById('tabAuto');
       if (tabAll) tabAll.textContent = `Tümü (${MATCHES.length})`;
+      if (tabLive) tabLive.textContent = `Canlı Maçlar (${liveCount})`;
       if (tabAuto) tabAuto.textContent = `Otomatik Seçimler (${autoCount})`;
 
       const sub = document.getElementById('headerSubtitle');
@@ -806,10 +810,10 @@
   document.getElementById('btnCloseCoupon')?.addEventListener('click', closeCouponDrawer);
   couponBackdrop?.addEventListener('click', closeCouponDrawer);
 
-  // Başlat — Otomatik bülten tarama (10 dk) + Canlı skor senkronizasyonu (8 sn)
+  // Başlat — Otomatik canlı+bülten tarama (2 dk) + Canlı skor senkronizasyonu (8 sn)
   renderAll();
   syncAutoPicks();
   syncLiveScores();
   setInterval(syncLiveScores, 8000);
-  setInterval(syncAutoPicks, 600000);
+  setInterval(syncAutoPicks, 120000);
 })();

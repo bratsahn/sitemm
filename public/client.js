@@ -359,6 +359,31 @@
     }
 
     const cached = state.statsCache[matchId];
+    const eventsEl = document.getElementById('statsEventsBox');
+    if (eventsEl) {
+      if (cached && Array.isArray(cached.events) && cached.events.length > 0) {
+        eventsEl.classList.remove('hidden');
+        eventsEl.innerHTML = `<div class="events-title">Goller ve kartlar</div>` + cached.events.map(ev => {
+          const markClass = ev.kind === 'goal' ? 'is-goal' : ev.kind === 'red' ? 'is-red' : 'is-yellow';
+          const assistHtml = ev.assist ? `<span class="event-assist">Asist: ${ev.assist}</span>` : '';
+          return `
+            <div class="event-row">
+              <span class="event-min">${ev.minute}</span>
+              <span class="event-mark ${markClass}"></span>
+              <div class="event-text">
+                <strong>${ev.player || ev.label}</strong>
+                <span class="event-meta">${ev.label} · ${ev.team}</span>
+                ${assistHtml}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        eventsEl.classList.add('hidden');
+        eventsEl.innerHTML = '';
+      }
+    }
+
     if (!cached || !cached.stats || cached.stats.length === 0) {
       contentEl.innerHTML = `<div class="empty-state">${live.status === 'notstarted' ? 'Maç henüz başlamadığı için canlı istatistik oluşmadı.' : 'Bu maç için canlı istatistik verisi bekleniyor...'}</div>`;
       return;

@@ -1,8 +1,23 @@
 (function () {
-  const MATCHES = window.MATCHES_DATA || [];
-  const COMMENTS = window.MATCH_COMMENTS || {};
+  let MATCHES = [...(window.MATCHES_DATA || [])];
+  const COMMENTS = { ...(window.MATCH_COMMENTS || {}) };
   const PRESET_COUPONS = window.PRESET_COUPONS || [];
   const Evaluator = window.BetEvaluator;
+
+  const CURATED_DATE = '2026-12-05';
+
+  function getTodayIstanbul() {
+    const now = new Date();
+    const tr = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+    return tr.toISOString().slice(0, 10);
+  }
+
+  const TODAY_STR = getTodayIstanbul();
+  const IS_CURATED_DAY = TODAY_STR === CURATED_DATE;
+
+  if (!IS_CURATED_DAY) {
+    MATCHES = [];
+  }
 
   const LEAGUE_TR = {
     superlig: 'Trendyol Süper Lig',
@@ -93,9 +108,47 @@
     return { status: type, statusDesc: desc, minute };
   }
 
+  async function syncAutoPicks() {
+    try {
+      const res = await fetch(`/api/auto-picks?date=${TODAY_STR}`);
+      const json = await res.json();
+      if (!json.ok || !Array.isArray(json.matches)) return;
+
+      let added = 0;
+      for (const am of json.matches) {
+        const exists = MATCHES.some(existing =>
+          (teamMatches(am.home, existing.aliasesHome) && teamMatches(am.away, existing.aliasesAway)) ||
+          existing.id === am.id
+        );
+        if (!exists) {
+          MATCHES.push(am);
+          if (am.comment) COMMENTS[am.id] = am.comment;
+          added++;
+        }
+      }
+
+      const autoCount = MATCHES.filter(m => m.leagueKey === 'auto').length;
+      const tabAll = document.getElementById('tabAll');
+      const tabAuto = document.getElementById('tabAuto');
+      if (tabAll) tabAll.textContent = `Tümü (${MATCHES.length})`;
+      if (tabAuto) tabAuto.textContent = `Otomatik Seçimler (${autoCount})`;
+
+      const sub = document.getElementById('headerSubtitle');
+      if (sub) {
+        const dFormatted = new Date(TODAY_STR + 'T12:00:00Z').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+        sub.textContent = `${dFormatted} · ${MATCHES.length} Maç · Otomatik Bülten & Canlı Takip`;
+      }
+
+      if (added > 0) {
+        renderAll();
+        syncLiveScores();
+      }
+    } catch {}
+  }
+
   async function syncLiveScores() {
     try {
-      const schedRes = await fetch('/api/sofascore/scheduled?date=2026-12-05')
+      const schedRes = await fetch(`/api/sofascore/scheduled?date=${TODAY_STR}`)
         .then(r => r.json())
         .catch(() => ({ ok: false }));
 
@@ -753,8 +806,10 @@
   document.getElementById('btnCloseCoupon')?.addEventListener('click', closeCouponDrawer);
   couponBackdrop?.addEventListener('click', closeCouponDrawer);
 
-  // Başlat — Her 8 saniyede bir tamamen otomatik canlı senkronizasyon
+  // Başlat — Otomatik bülten tarama (10 dk) + Canlı skor senkronizasyonu (8 sn)
   renderAll();
+  syncAutoPicks();
   syncLiveScores();
   setInterval(syncLiveScores, 8000);
+  setInterval(syncAutoPicks, 600000);
 })();

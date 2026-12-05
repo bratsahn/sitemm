@@ -2,32 +2,27 @@
 // Her gün Türkiye saatine göre güncel bülteni tarar, en değerli maçları otomatik seçer,
 // tahmin ve Türkçe analiz yorumu üretir.
 
-const ALLOWED_LEAGUES = [
-  { kw: 'süper lig', weight: 100 },
-  { kw: '1. lig', weight: 92 },
-  { kw: 'premier lig', weight: 100 },
-  { kw: 'premier league', weight: 100 },
-  { kw: 'la liga', weight: 98 },
-  { kw: 'laliga', weight: 98 },
-  { kw: 'serie a', weight: 98 },
-  { kw: 'bundesliga', weight: 98 },
-  { kw: 'ligue 1', weight: 96 },
-  { kw: 'şampiyonlar ligi', weight: 100 },
-  { kw: 'avrupa ligi', weight: 96 },
-  { kw: 'konferans ligi', weight: 92 },
-  { kw: 'championship', weight: 88 },
-  { kw: 'eredivisie', weight: 88 },
-  { kw: 'liga portugal', weight: 88 },
-  { kw: 'portekiz', weight: 86 },
-  { kw: 'pro league', weight: 84 },
-  { kw: 'jupiler', weight: 84 },
-  { kw: 'premiership', weight: 82 },
-  { kw: '2. bundesliga', weight: 84 },
-  { kw: 'a-lig', weight: 80 },
-  { kw: 'a-league', weight: 80 },
-  { kw: 'k lig', weight: 80 },
-  { kw: 'k-league', weight: 80 },
-  { kw: 'j1', weight: 80 }
+const ALLOWED_COUNTRY_LEAGUES = [
+  { country: 'türkiye', kw: 'süper lig', weight: 100 },
+  { country: 'türkiye', kw: '1. lig', weight: 92 },
+  { country: 'ingiltere', kw: 'premier lig', weight: 100 },
+  { country: 'ingiltere', kw: 'championship', weight: 88 },
+  { country: 'ispanya', kw: 'la liga', weight: 98 },
+  { country: 'ispanya', kw: 'laliga', weight: 98 },
+  { country: 'italya', kw: 'serie a', weight: 98 },
+  { country: 'almanya', kw: 'bundesliga', weight: 98 },
+  { country: 'almanya', kw: '2. bundesliga', weight: 84 },
+  { country: 'fransa', kw: 'ligue 1', weight: 96 },
+  { country: 'portekiz', kw: 'premier lig', weight: 88 },
+  { country: 'portekiz', kw: 'liga portugal', weight: 88 },
+  { country: 'hollanda', kw: 'eredivisie', weight: 88 },
+  { country: 'belçika', kw: 'pro', weight: 84 },
+  { country: 'belçika', kw: '1. lig', weight: 84 },
+  { country: 'iskoçya', kw: 'premiership', weight: 82 },
+  { country: 'avustralya', kw: 'a-lig', weight: 82 },
+  { country: 'avrupa', kw: 'şampiyonlar', weight: 100 },
+  { country: 'avrupa', kw: 'avrupa ligi', weight: 96 },
+  { country: 'avrupa', kw: 'konferans', weight: 92 }
 ];
 
 const BLOCKED_KEYWORDS = [
@@ -49,16 +44,16 @@ function formatIstanbulTime(unixSec) {
   return `${hh}:${mm}`;
 }
 
-function getLeagueWeight(leagueName) {
+function getLeagueWeight(leagueName, countryName) {
   const n = (leagueName || '').toLowerCase();
+  const c = (countryName || '').toLowerCase();
   if (!n) return 0;
   for (const bk of BLOCKED_KEYWORDS) {
     if (n.includes(bk)) return 0;
   }
-  for (const item of ALLOWED_LEAGUES) {
-    if (n.includes(item.kw)) return item.weight;
+  for (const item of ALLOWED_COUNTRY_LEAGUES) {
+    if (c.includes(item.country) && n.includes(item.kw)) return item.weight;
   }
-  // Bilinmeyen / düşük profilli ligleri kesinlikle alma!
   return 0;
 }
 
@@ -330,7 +325,8 @@ module.exports = async function handler(req, res) {
       const mk = mkByIddaaCode.get(Number(ev.i));
       if (!mk || mk.state !== 'live') continue;
       const compName = mkComps[mk.competitionId]?.name || '';
-      const lw = getLeagueWeight(compName);
+      const countryName = mkComps[mk.competitionId]?.country?.name || '';
+      const lw = getLeagueWeight(compName, countryName);
       if (lw < 80) continue; // Sadece üst düzey, güvenilir ligler!
 
       // Dakika filtresi: 15. dk öncesi ve 72. dk sonrası riskli canlıları alma
@@ -388,8 +384,9 @@ module.exports = async function handler(req, res) {
       const mk = mkByIddaaCode.get(Number(ev.i));
       if (!mk) continue; // Sadece bugünün Mackolik programında olan (canlı takip edilebilir) maçlar!
 
-      const compName = mkComps[mk.competitionId]?.name || 'Uluslararası Lig';
-      const leagueWeight = getLeagueWeight(compName);
+      const compName = mkComps[mk.competitionId]?.name || '';
+      const countryName = mkComps[mk.competitionId]?.country?.name || '';
+      const leagueWeight = getLeagueWeight(compName, countryName);
       if (leagueWeight === 0) continue;
 
       const odds = extractOdds(ev.m);

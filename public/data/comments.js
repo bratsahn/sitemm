@@ -28,5 +28,16 @@ window.MATCH_COMMENTS = {
   19: "Barcelona +41 averajla liderliği domine ediyor. Yamal ve De Jong'un yokluğuna rağmen hücum hattı çok güçlü; düz oran düşük olduğu için handikaplı galibiyet veya ilk yarıdan öne geçerek kazanması ideal.",
   20: "Benfica ligde 2. sırada ve gol kralı Pavlidis çok formda. Düz galibiyet kapalı olsa da Benfica'nın Nacional deplasmanında en az 2 farkla kazanması ve ilk yarıdan işi bitirmesi beklenir.",
   21: "FC Porto 12'de 12 galibiyetle (36 puan, +24 averaj) ligde kusursuz ilerliyor. Santa Clara 4. sırada disiplinli bir ekip olsa da Porto'nun galibiyet serisini sürdürmesi beklenir.",
-  22: "Tuzak oranlara dikkat: Arouca 21 puanla 6. sırada, Braga ise 18 puanla 8. sırada ve Braga'da Carvalho sakat, Travassos cezalı. 1.38'den Braga'ya gitmek yerine Arouca'nın gol bulması ve karşılıklı gol çok daha değerli."
+  22: "Tuzak oranlara dikkat: Arouca 21 puanla 6. sırada, Braga ise 18 puanla 8. sırada ve Braga'da Carvalho sakat, Travassos cezalı. 1.38'den Braga'ya gitmek yerine Arouca'nın gol bulması ve karşılıklı gol çok daha değerli.",
+  30: "Kaiserslautern Betzenberg'de yüksek baskıyla oynuyor, Greuther Fürth ise dış sahada savunma dengesini kurmakta zorlanıyor. Ev sahibi galibiyeti ve karşılıklı gol öne çıkıyor.",
+  31: "Suudi Pro Lig'de iki denk ve hücuma dönük ekip karşılaşıyor. Taraf bahsi riskli; karşılıklı gol ve 2.5 üst çok daha mantıklı.",
+  32: "Leverkusen evinde mutlak favori ancak M'gladbach geçiş hücumlarında skor bulabilen bir takım. Düz galibiyet oranı düşük olduğu için karşılıklı gol ve 2.5 üst değer katıyor.",
+  33: "Leipzig iç sahada tempoyu yüksek tutup erken skor buluyor. Mainz karşısında ev sahibi galibiyeti ve bol gollü bir karşılaşma beklenir.",
+  34: "Freiburg kendi sahasında organize ve disiplinli futboluyla Hoffenheim'ın açık savunmasını cezalandıracaktır; MS 1 (1.61) oldukça değerli.",
+  35: "Bundesliga'da iki takımın da savunma hattı kırılgan. Taraf yerine doğrudan karşılıklı gol ve 2.5 üst tercih edilmeli.",
+  36: "Feyenoord kalite farkıyla maçı rahat domine edecektir. 1.10'luk düz oran yerine 2.5 üst çok daha mantıklı.",
+  37: "Hartberg evinde istikrarlı puan topluyor, Grazer AK deplasmanda zorlanıyor. Ev sahibi galibiyeti (1.57) öne çıkan tercih.",
+  38: "Frankfurt - Werder Bremen eşleşmeleri Bundesliga'da her zaman yüksek tempolu ve gollü geçer. Karşılıklı gol ve 2.5 üst en sağlam seçenekler.",
+  39: "Hollanda Eredivisie'de iki hücum takımı karşı karşıya; erken golle birlikte 2.5 üst ve karşılıklı gol barajının aşılması beklenir.",
+  40: "Rapid Wien taraftarı önünde baskılı oynuyor, LASK da skor üretebilen bir ekip. Ev sahibi galibiyeti (1.72) ve 2.5 üst değerli."
 };

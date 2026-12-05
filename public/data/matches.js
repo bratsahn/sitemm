@@ -948,6 +948,288 @@ window.MATCHES_DATA = [
       { label: "KG Var", odd: 1.84, rule: "KG_VAR", primary: false },
       { label: "ÇŞ 0-2 (Sürpriz)", odd: 2.18, rule: "CS_02", primary: false }
     ]
+  },
+
+  // ==================== DÜNYA LİGLERİ (ALMANYA, HOLLANDA, AVUSTURYA, SUUDİ) ====================
+  {
+    id: 30,
+    league: "Almanya 2. Bundesliga",
+    leagueKey: "dunya",
+    country: "Almanya",
+    time: "15:00",
+    home: "Kaiserslautern",
+    away: "Greuther Fürth",
+    aliasesHome: ["kaiserslautern", "1. fc kaiserslautern"],
+    aliasesAway: ["greuther furth", "greuther fürth", "spvgg greuther furth"],
+    standings: "Almanya 2. Bundesliga — İç sahada tempolu Kaiserslautern",
+    injuries: "Kaiserslautern evinde baskılı oynuyor; Fürth savunmada açık veriyor.",
+    trap: false,
+    odds: {
+      ms: { "1": 1.72, "0": 3.34, "2": 3.48 },
+      cs: null,
+      ou: { "2.5Ü": 1.53 },
+      kg: { "Var": 1.48 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "MS 1", odd: 1.72, rule: "MS_1", primary: true },
+      { label: "KG Var", odd: 1.48, rule: "KG_VAR", primary: false },
+      { label: "2.5 Üst", odd: 1.53, rule: "OU_25_U", primary: false }
+    ]
+  },
+  {
+    id: 31,
+    league: "Suudi Arabistan Pro Lig",
+    leagueKey: "dunya",
+    country: "Suudi Arabistan",
+    time: "15:15",
+    home: "Al Fayha",
+    away: "Al Fateh",
+    aliasesHome: ["al fayha", "al-fayha"],
+    aliasesAway: ["al fateh", "al-fateh"],
+    standings: "Suudi Arabistan Pro Lig — Dengeli ve gollü eşleşme",
+    injuries: "İki takım da hücumda üretken, savunmada kolay gol yiyor.",
+    trap: false,
+    odds: {
+      ms: { "1": 2.15, "0": 3.04, "2": 2.38 },
+      cs: null,
+      ou: { "2.5Ü": 1.52 },
+      kg: { "Var": 1.42 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "KG Var", odd: 1.42, rule: "KG_VAR", primary: true },
+      { label: "2.5 Üst", odd: 1.52, rule: "OU_25_U", primary: false }
+    ]
+  },
+  {
+    id: 32,
+    league: "Almanya Bundesliga",
+    leagueKey: "dunya",
+    country: "Almanya",
+    time: "17:30",
+    home: "B. Leverkusen",
+    away: "M'gladbach",
+    aliasesHome: ["b. leverkusen", "bayer leverkusen", "leverkusen"],
+    aliasesAway: ["m'gladbach", "monchengladbach", "borussia monchengladbach", "gladbach"],
+    standings: "Almanya Bundesliga — Leverkusen iç sahada çok ağır favori",
+    injuries: "Leverkusen yüksek hücum temposuyla maçı erken koparmaya yakın.",
+    trap: false,
+    odds: {
+      ms: { "1": 1.21, "0": 5.43, "2": 6.48 },
+      cs: null,
+      ou: { "2.5Ü": 1.17 },
+      kg: { "Var": 1.38 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "KG Var", odd: 1.38, rule: "KG_VAR", primary: true },
+      { label: "MS 1", odd: 1.21, rule: "MS_1", primary: false },
+      { label: "2.5 Üst", odd: 1.17, rule: "OU_25_U", primary: false }
+    ]
+  },
+  {
+    id: 33,
+    league: "Almanya Bundesliga",
+    leagueKey: "dunya",
+    country: "Almanya",
+    time: "17:30",
+    home: "Leipzig",
+    away: "Mainz",
+    aliasesHome: ["leipzig", "rb leipzig"],
+    aliasesAway: ["mainz", "mainz 05", "1. fsv mainz 05"],
+    standings: "Almanya Bundesliga — Leipzig evinde net favori",
+    injuries: "Leipzig hücum kalitesiyle iç sahada rahat skor üretiyor.",
+    trap: false,
+    odds: {
+      ms: { "1": 1.37, "0": 4.36, "2": 4.70 },
+      cs: null,
+      ou: { "2.5Ü": 1.23 },
+      kg: { "Var": 1.34 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "MS 1", odd: 1.37, rule: "MS_1", primary: true },
+      { label: "KG Var", odd: 1.34, rule: "KG_VAR", primary: false },
+      { label: "2.5 Üst", odd: 1.23, rule: "OU_25_U", primary: false }
+    ]
+  },
+  {
+    id: 34,
+    league: "Almanya Bundesliga",
+    leagueKey: "dunya",
+    country: "Almanya",
+    time: "17:30",
+    home: "Freiburg",
+    away: "Hoffenheim",
+    aliasesHome: ["freiburg", "sc freiburg"],
+    aliasesAway: ["hoffenheim", "tsg hoffenheim"],
+    standings: "Almanya Bundesliga — İç saha disiplini yüksek Freiburg",
+    injuries: "Hoffenheim deplasmanda çok açık oynuyor, Freiburg değerlendirir.",
+    trap: false,
+    odds: {
+      ms: { "1": 1.61, "0": 3.63, "2": 3.63 },
+      cs: null,
+      ou: { "2.5Ü": 1.37 },
+      kg: { "Var": 1.38 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "MS 1", odd: 1.61, rule: "MS_1", primary: true },
+      { label: "2.5 Üst", odd: 1.37, rule: "OU_25_U", primary: false },
+      { label: "KG Var", odd: 1.38, rule: "KG_VAR", primary: false }
+    ]
+  },
+  {
+    id: 35,
+    league: "Almanya Bundesliga",
+    leagueKey: "dunya",
+    country: "Almanya",
+    time: "17:30",
+    home: "Augsburg",
+    away: "Köln",
+    aliasesHome: ["augsburg", "fc augsburg"],
+    aliasesAway: ["koln", "köln", "1. fc koln", "fc cologne"],
+    standings: "Almanya Bundesliga — Açık ve gollü geçmeye aday maç",
+    injuries: "İki takımın da savunma zaafları yüksek, karşılıklı gol öne çıkıyor.",
+    trap: false,
+    odds: {
+      ms: { "1": 1.78, "0": 3.60, "2": 3.03 },
+      cs: null,
+      ou: { "2.5Ü": 1.29 },
+      kg: { "Var": 1.28 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "KG Var", odd: 1.28, rule: "KG_VAR", primary: true },
+      { label: "2.5 Üst", odd: 1.29, rule: "OU_25_U", primary: false }
+    ]
+  },
+  {
+    id: 36,
+    league: "Hollanda Eredivisie",
+    leagueKey: "dunya",
+    country: "Hollanda",
+    time: "18:30",
+    home: "Willem II",
+    away: "Feyenoord",
+    aliasesHome: ["willem ii", "willem"],
+    aliasesAway: ["feyenoord"],
+    standings: "Hollanda Eredivisie — Feyenoord çok ağır favori",
+    injuries: "Düz MS 2 oranı çok düşük (1.10); Feyenoord'un temposuyla 2.5 üst ideal.",
+    trap: false,
+    odds: {
+      ms: { "1": 10.05, "0": 6.25, "2": 1.10 },
+      cs: null,
+      ou: { "2.5Ü": 1.26 },
+      kg: { "Var": 1.69 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "2.5 Üst", odd: 1.26, rule: "OU_25_U", primary: true }
+    ]
+  },
+  {
+    id: 37,
+    league: "Avusturya Bundesliga",
+    leagueKey: "dunya",
+    country: "Avusturya",
+    time: "19:00",
+    home: "Hartberg",
+    away: "Grazer AK",
+    aliasesHome: ["hartberg", "tsv hartberg"],
+    aliasesAway: ["grazer ak", "gak", "grazer"],
+    standings: "Avusturya Bundesliga — Hartberg evinde güçlü favori",
+    injuries: "Hartberg kendi sahasında net üstünlük kuruyor.",
+    trap: false,
+    odds: {
+      ms: { "1": 1.57, "0": 3.64, "2": 3.85 },
+      cs: null,
+      ou: { "2.5Ü": 1.43 },
+      kg: { "Var": 1.44 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "MS 1", odd: 1.57, rule: "MS_1", primary: true },
+      { label: "2.5 Üst", odd: 1.43, rule: "OU_25_U", primary: false }
+    ]
+  },
+  {
+    id: 38,
+    league: "Almanya Bundesliga",
+    leagueKey: "dunya",
+    country: "Almanya",
+    time: "20:30",
+    home: "E. Frankfurt",
+    away: "Werder Bremen",
+    aliasesHome: ["e. frankfurt", "eintracht frankfurt", "frankfurt"],
+    aliasesAway: ["werder bremen", "bremen"],
+    standings: "Almanya Bundesliga — Akşamın en gollü maç adaylarından",
+    injuries: "İki takım da hücum ağırlıklı oynuyor, yüksek tempo beklenir.",
+    trap: false,
+    odds: {
+      ms: { "1": 1.87, "0": 3.52, "2": 2.84 },
+      cs: null,
+      ou: { "2.5Ü": 1.29 },
+      kg: { "Var": 1.28 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "KG Var", odd: 1.28, rule: "KG_VAR", primary: true },
+      { label: "2.5 Üst", odd: 1.29, rule: "OU_25_U", primary: false },
+      { label: "MS 1", odd: 1.87, rule: "MS_1", primary: false }
+    ]
+  },
+  {
+    id: 39,
+    league: "Hollanda Eredivisie",
+    leagueKey: "dunya",
+    country: "Hollanda",
+    time: "20:45",
+    home: "S. Rotterdam",
+    away: "NEC Nijmegen",
+    aliasesHome: ["s. rotterdam", "sparta rotterdam"],
+    aliasesAway: ["nec nijmegen", "nijmegen", "nec"],
+    standings: "Hollanda Eredivisie — Yüksek gol beklentisi",
+    injuries: "Hollanda liginde karşılıklı hücum temposu çok yüksek iki ekip.",
+    trap: false,
+    odds: {
+      ms: { "1": 2.61, "0": 3.63, "2": 1.94 },
+      cs: null,
+      ou: { "2.5Ü": 1.23 },
+      kg: { "Var": 1.22 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "2.5 Üst", odd: 1.23, rule: "OU_25_U", primary: true },
+      { label: "KG Var", odd: 1.22, rule: "KG_VAR", primary: false }
+    ]
+  },
+  {
+    id: 40,
+    league: "Avusturya Bundesliga",
+    leagueKey: "dunya",
+    country: "Avusturya",
+    time: "21:30",
+    home: "Rapid Wien",
+    away: "LASK",
+    aliasesHome: ["rapid wien", "sk rapid", "rapid vienna"],
+    aliasesAway: ["lask", "lask linz"],
+    standings: "Avusturya Bundesliga — Viyana'da derbi havasında maç",
+    injuries: "Rapid Wien iç saha atmosferiyle bir adım önde; gollü maç bekleniyor.",
+    trap: false,
+    odds: {
+      ms: { "1": 1.72, "0": 3.63, "2": 3.18 },
+      cs: null,
+      ou: { "2.5Ü": 1.32 },
+      kg: { "Var": 1.31 },
+      iy: null, handikap: null, combo: null, teamGoals: null, iyms: null, korner: null, kart: null
+    },
+    picks: [
+      { label: "MS 1", odd: 1.72, rule: "MS_1", primary: true },
+      { label: "2.5 Üst", odd: 1.32, rule: "OU_25_U", primary: false },
+      { label: "KG Var", odd: 1.31, rule: "KG_VAR", primary: false }
+    ]
   }
 ];
 

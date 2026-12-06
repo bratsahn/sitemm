@@ -657,17 +657,31 @@
     `;
 
     const contentEl = document.getElementById('statsContent');
+    const eventsEl = document.getElementById('statsEventsBox');
+    const ohBox = document.getElementById('statsOddsHistoryBox');
+
+    // Başlamamış maçta veya yükleme/hata durumunda önceki maçtan kalan olay/oran geçmişini kesinlikle temizle
+    if (live.status === 'notstarted') {
+      if (eventsEl) { eventsEl.classList.add('hidden'); eventsEl.innerHTML = ''; }
+      if (ohBox) { ohBox.classList.add('hidden'); ohBox.innerHTML = ''; }
+      contentEl.innerHTML = `<div class="empty-state">Maç henüz başlamadığı için canlı istatistik oluşmadı.</div>`;
+      return;
+    }
+
     if (loading) {
+      if (eventsEl) { eventsEl.classList.add('hidden'); eventsEl.innerHTML = ''; }
+      if (ohBox) { ohBox.classList.add('hidden'); ohBox.innerHTML = ''; }
       contentEl.innerHTML = `<div class="empty-state">Canlı maç istatistikleri yükleniyor...</div>`;
       return;
     }
     if (errorMsg) {
+      if (eventsEl) { eventsEl.classList.add('hidden'); eventsEl.innerHTML = ''; }
+      if (ohBox) { ohBox.classList.add('hidden'); ohBox.innerHTML = ''; }
       contentEl.innerHTML = `<div class="empty-state">${errorMsg}</div>`;
       return;
     }
 
     const cached = state.statsCache[matchId];
-    const eventsEl = document.getElementById('statsEventsBox');
     if (eventsEl) {
       if (cached && Array.isArray(cached.events) && cached.events.length > 0) {
         eventsEl.classList.remove('hidden');
@@ -692,7 +706,6 @@
       }
     }
 
-    const ohBox = document.getElementById('statsOddsHistoryBox');
     if (ohBox) {
       const marketEntries = ALL_LIVE_MARKETS.map(([rule, label]) => {
         const arr = oddsHistoryMap[`${m.id}_${rule}`] || [];
@@ -828,7 +841,7 @@
 
   async function fetchMatchStats(matchId, silent = false) {
     const live = state.liveData[matchId];
-    if (!live || (!live.fsId && !live.apiId && !live.espnId)) {
+    if (!live || live.status === 'notstarted' || (!live.fsId && !live.apiId && !live.espnId)) {
       if (state.viewingStatsMatchId === matchId) renderStatsModalBody(matchId, false, null);
       return;
     }
@@ -872,9 +885,16 @@
 
   function openStatsModal(matchId) {
     state.viewingStatsMatchId = matchId;
+    // Önceki maçtan kalan tüm dinamik kutuları anında temizle
+    ['statsEventsBox', 'statsOddsHistoryBox', 'statsIntlOddsBox'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
+    });
     document.getElementById('statsModal').classList.remove('hidden');
     if (state.statsCache[matchId]) {
       renderStatsModalBody(matchId, false, null);
+    } else {
+      renderStatsModalBody(matchId, true, null);
     }
     renderIntlOddsBox(matchId);
     fetchMatchStats(matchId, false);

@@ -1380,17 +1380,14 @@ html, body {
 
   .summary-inner {
     padding: 8px 12px;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    justify-content: space-between;
   }
-  .summary-inner::-webkit-scrollbar { display: none; }
   .summary-item { flex-shrink: 0; }
   .summary-label { font-size: 11px; }
   .summary-item strong { font-size: 13px; }
-  .creator-link { flex-shrink: 0; font-size: 11.5px; }
+  .summary-bar .creator-link { display: none; }
 
   .report-inner { padding: 8px 12px; }
   .report-head { gap: 8px; }
@@ -1413,16 +1410,21 @@ html, body {
   }
 
   .status-filters {
-    grid-template-columns: 1fr 122px;
+    grid-template-columns: 1fr 136px;
     gap: 6px;
   }
 
-  /* iOS Safari odaklanınca otomatik zoom yapmasın diye en az 16px */
+  /* iOS Safari odaklanınca otomatik zoom yapmasın diye input 16px, select tek satırda temiz */
   .search-input,
-  .select-input,
   .stake-row input {
     font-size: 16px;
     min-height: 40px;
+  }
+  .select-input {
+    font-size: 13.5px;
+    min-height: 40px;
+    padding: 0 8px;
+    white-space: nowrap;
   }
 
   .gs-item {

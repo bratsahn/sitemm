@@ -97,7 +97,7 @@
         </div>
 
         <div class="status-filters">
-          <input type="text" id="searchInput" class="search-input" placeholder="Tüm bültende maç veya takım ara" />
+          <input type="text" id="searchInput" class="search-input" placeholder="Maç veya takım ara..." />
           <select id="statusFilter" class="select-input">
             <option value="all">Tüm durumlar</option>
             <option value="live">Sadece canlı</option>
@@ -170,7 +170,7 @@
     <button id="btnOpenCoupon" class="btn btn-primary mcb-btn">Kuponu aç</button>
   </div>
 
-  <div id="statsModal" class="modal hidden">
+  <div id="statsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
     <div class="modal-backdrop" id="statsBackdrop"></div>
     <div class="modal-box">
       <div class="sheet-handle"></div>

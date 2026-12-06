@@ -459,6 +459,7 @@
           state.liveData[m.id] = {
             apiId: found.id,
             matchSlug: found.matchSlug || prev.matchSlug || null,
+            fsId: found.fsId || prev.fsId || null,
             espnId: found.espnId || prev.espnId || null,
             espnLeague: found.espnLeague || prev.espnLeague || null,
             source: found.source || 'mackolik',
@@ -545,6 +546,7 @@
         state.liveData[r.id] = {
           apiId: r.apiId,
           matchSlug: r.matchSlug,
+          fsId: r.fsId || null,
           espnId: r.espnId,
           espnLeague: r.espnLeague,
           source: 'mackolik',
@@ -748,9 +750,85 @@
     }).join('');
   }
 
+  const intlOddsCache = {};
+
+  function renderIntlOddsBox(matchId) {
+    const box = document.getElementById('statsIntlOddsBox');
+    if (!box) return;
+    const data = intlOddsCache[matchId];
+    if (!data || (!data.bookmakers?.length && !data.nesine)) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+
+    const rows = [];
+    for (const bk of (data.bookmakers || [])) {
+      rows.push(`
+        <div class="intl-row">
+          <span class="intl-book">${bk.name}</span>
+          <span class="intl-odd mono">${bk.o1 ? bk.o1.toFixed(2) : '—'}</span>
+          <span class="intl-odd mono">${bk.o0 ? bk.o0.toFixed(2) : '—'}</span>
+          <span class="intl-odd mono">${bk.o2 ? bk.o2.toFixed(2) : '—'}</span>
+        </div>
+      `);
+    }
+    if (data.nesine) {
+      rows.push(`
+        <div class="intl-row is-tr">
+          <span class="intl-book">Nesine (TR)</span>
+          <span class="intl-odd mono">${data.nesine.o1 ? data.nesine.o1.toFixed(2) : '—'}</span>
+          <span class="intl-odd mono">${data.nesine.o0 ? data.nesine.o0.toFixed(2) : '—'}</span>
+          <span class="intl-odd mono">${data.nesine.o2 ? data.nesine.o2.toFixed(2) : '—'}</span>
+        </div>
+      `);
+    }
+
+    const sourceLink = data.oddsAmUrl
+      ? `<a href="${data.oddsAmUrl}" target="_blank" rel="noopener noreferrer" class="intl-link">odds.am &rarr;</a>`
+      : '';
+
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="intl-head">
+        <span class="events-title" style="margin-bottom:0;">Yurt dışı ve bülten oranları</span>
+        ${sourceLink}
+      </div>
+      <div class="intl-table">
+        <div class="intl-row is-header">
+          <span>Büro</span>
+          <span>MS 1</span>
+          <span>MS 0</span>
+          <span>MS 2</span>
+        </div>
+        ${rows.join('')}
+      </div>
+    `;
+  }
+
+  async function fetchIntlOdds(matchId) {
+    const m = MATCHES.find(x => x.id === matchId) || onDemandMatches.get(matchId);
+    if (!m) return;
+    if (intlOddsCache[matchId]) {
+      renderIntlOddsBox(matchId);
+      return;
+    }
+    try {
+      const url = `/api/intl-odds?home=${encodeURIComponent(m.home)}&away=${encodeURIComponent(m.away)}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.ok) {
+        intlOddsCache[matchId] = json;
+        if (state.viewingStatsMatchId === matchId) {
+          renderIntlOddsBox(matchId);
+        }
+      }
+    } catch {}
+  }
+
   async function fetchMatchStats(matchId, silent = false) {
     const live = state.liveData[matchId];
-    if (!live || (!live.apiId && !live.espnId)) {
+    if (!live || (!live.fsId && !live.apiId && !live.espnId)) {
       if (state.viewingStatsMatchId === matchId) renderStatsModalBody(matchId, false, null);
       return;
     }
@@ -761,6 +839,7 @@
 
     try {
       const params = new URLSearchParams();
+      if (live.fsId) params.set('fsId', live.fsId);
       if (live.apiId) params.set('id', live.apiId);
       if (live.matchSlug) params.set('slug', live.matchSlug);
       if (live.espnId) params.set('espnId', live.espnId);
@@ -797,7 +876,9 @@
     if (state.statsCache[matchId]) {
       renderStatsModalBody(matchId, false, null);
     }
+    renderIntlOddsBox(matchId);
     fetchMatchStats(matchId, false);
+    fetchIntlOdds(matchId);
   }
 
   function closeStatsModal() {

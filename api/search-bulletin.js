@@ -1,5 +1,5 @@
 // Tüm Bültenden (Canlı + Maç Öncesi) Anlık Maç Arama, Tahmin, Yorum ve İstatistik Bağlantısı
-const { fetchEspnFallback } = require('../lib/providers');
+const { fetchEspnFallback, fetchFlashscoreFeed } = require('../lib/providers');
 
 const STANDINGS_SLUGS = ['tur.1', 'eng.1', 'ger.1', 'esp.1', 'ita.1', 'fra.1', 'por.1', 'ned.1', 'bel.1', 'sco.1', 'ger.2'];
 
@@ -164,16 +164,18 @@ module.exports = async function handler(req, res) {
       'Referer': 'https://www.mackolik.com/'
     };
 
-    const [iddaaPre, iddaaLive, mkRes, espnRes] = await Promise.all([
+    const [iddaaPre, iddaaLive, mkRes, espnRes, fsRes] = await Promise.all([
       fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0', { headers: hdr }).then(r => r.json()).catch(() => null),
       fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=1&version=0', { headers: hdr }).then(r => r.json()).catch(() => null),
       fetch(`https://www.mackolik.com/perform/p0/ajax/components/competition/livescores/json?sports[]=Soccer&matchDate=${dateStr}`, { headers: hdr }).then(r => r.json()).catch(() => null),
-      fetchEspnFallback(dateStr)
+      fetchEspnFallback(dateStr),
+      fetchFlashscoreFeed()
     ]);
 
     const mkMatches = Object.values(mkRes?.data?.matches || {});
     const mkComps = mkRes?.data?.competitions || {};
     const espnEvents = espnRes.ok ? (espnRes.data?.events || []) : [];
+    const fsEvents = fsRes.ok ? (fsRes.events || []) : [];
 
     const iddaaByCode = new Map();
     for (const ev of (iddaaPre?.data?.events || [])) iddaaByCode.set(Number(ev.i), { ev, isLive: false });
@@ -214,7 +216,8 @@ module.exports = async function handler(req, res) {
 
       const { picks, comment } = generateOnDemandAnalysis(home, away, league, country, odds, isLive, liveScore);
 
-      // ESPN eşleştirmesi (canlı istatistik + gol/kart olayları için)
+      // Flashscore + ESPN eşleştirmesi (dünya genelindeki tüm ligler için canlı istatistik + gol/kart olayları)
+      const fsMatch = fsEvents.find(x => fuzzyMatch(home, x.home) && fuzzyMatch(away, x.away));
       const espnMatch = espnEvents.find(x => fuzzyMatch(home, x.homeTeam?.name) && fuzzyMatch(away, x.awayTeam?.name));
 
       const d = new Date(mk.mstUtc + 3 * 3600 * 1000);
@@ -224,6 +227,7 @@ module.exports = async function handler(req, res) {
         id: 500000 + (Number(mk.iddaaCode) || Math.floor(Math.random() * 90000)),
         apiId: mk.id,
         matchSlug: mk.matchSlug || `${mk.homeTeam?.slug || 'ev'}-vs-${mk.awayTeam?.slug || 'dep'}`,
+        fsId: fsMatch?.fsId || null,
         espnId: espnMatch?.espnId || null,
         espnLeague: espnMatch?.espnLeague || null,
         home,

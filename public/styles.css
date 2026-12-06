@@ -1880,4 +1880,117 @@ html, body {
     height: 32px;
     font-size: 16px;
   }
+  .lu-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* İlk 11 ve Dizilişler */
+.lineups-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctrl);
+  padding: 12px 14px;
+}
+
+.lu-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.lu-col {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.lu-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 7px;
+  margin-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lu-team-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lu-form {
+  font-size: 11px;
+  color: var(--accent);
+  background: rgba(34, 165, 89, 0.10);
+  border: 1px solid rgba(34, 165, 89, 0.25);
+  border-radius: 5px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+}
+
+.lu-list, .lu-subs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lu-player {
+  display: grid;
+  grid-template-columns: 22px 1fr 24px;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 2px 0;
+}
+
+.lu-player.is-sub { opacity: 0.78; }
+
+.lu-num {
+  font-size: 11px;
+  color: var(--text-3);
+  text-align: right;
+}
+
+.lu-name {
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lu-pos {
+  font-size: 10.5px;
+  color: var(--text-3);
+  text-align: right;
+}
+
+.lu-sub-out { color: var(--danger); margin-left: 4px; font-weight: 600; }
+.lu-sub-in { color: var(--accent); margin-left: 4px; font-weight: 600; }
+
+.lu-subs-details {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.lu-subs-details summary {
+  font-size: 11.5px;
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 640px) {
+  .lu-grid {
+    grid-template-columns: 1fr;
+  }
 }

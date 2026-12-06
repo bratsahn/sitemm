@@ -106,15 +106,25 @@ module.exports = async function handler(req, res) {
             ev.fsStage = fsMatch.stage || null;
             if (fsMatch.stage === '12') ev.periodId = 1;
             else if (fsMatch.stage === '13') ev.periodId = 2;
+            else if (fsMatch.stage === '6') ev.periodId = 3;
+            else if (fsMatch.stage === '7') ev.periodId = 4;
+            else if (fsMatch.stage === '8' || fsMatch.stage === '50') ev.periodId = 5;
             if (fsMatch.isHT) ev.isHT = true;
             else if (fsMatch.stage === '13') ev.isHT = false;
 
-            // Flashscore anlık skor & durum senkronizasyonu (Mackolik gecikmesini sıfırlar!)
+            // Flashscore anlık skor & durum senkronizasyonu (Mackolik gecikmesini sıfırlar + Uzatma/Penaltı desteği)
             const fsStatus = fsMatch.status === '2' ? 'inprogress' : fsMatch.status === '3' ? 'finished' : 'notstarted';
-            if (fsStatus === 'inprogress' && ev.status?.type === 'notstarted') {
+            if (fsStatus === 'inprogress' && fsMatch.stage === '42') {
+              ev.status = { type: 'inprogress', description: 'Uzatma İY' };
+            } else if (fsStatus === 'inprogress' && (fsMatch.stage === '8' || fsMatch.stage === '50')) {
+              ev.status = { type: 'inprogress', description: 'Penaltılar' };
+            } else if (fsStatus === 'inprogress' && (fsMatch.stage === '6' || fsMatch.stage === '7')) {
+              ev.status = { type: 'inprogress', description: 'Uzatma' };
+            } else if (fsStatus === 'inprogress' && ev.status?.type === 'notstarted') {
               ev.status = { type: 'inprogress', description: fsMatch.isHT ? 'Devre Arası' : 'Oynanıyor' };
             } else if (fsStatus === 'finished' && ev.status?.type !== 'finished') {
-              ev.status = { type: 'finished', description: 'Maç Sonu' };
+              const finDesc = fsMatch.stage === '10' ? 'Uzatma Sonu' : fsMatch.stage === '11' ? 'Penaltılar Sonu' : 'Maç Sonu';
+              ev.status = { type: 'finished', description: finDesc };
             } else if (fsStatus === 'inprogress' && fsMatch.isHT) {
               ev.status = { type: 'inprogress', description: 'Devre Arası' };
             } else if (fsStatus === 'inprogress' && fsMatch.stage === '13' && ev.status?.description === 'Devre Arası') {
@@ -132,6 +142,10 @@ module.exports = async function handler(req, res) {
             }
             if (!ev.liveMinute && fsMatch.minute) {
               ev.liveMinute = fsMatch.minute;
+            }
+            // Uzatma/ek süre (45+2', 90+4', Uzatma 98') gösterimini Flashscore veya Mackolik'ten al
+            if (fsMatch.minuteDisplay && (!ev.minuteDisplay || fsMatch.isET || fsMatch.minuteDisplay.includes('+'))) {
+              ev.minuteDisplay = fsMatch.minuteDisplay;
             }
           }
         }

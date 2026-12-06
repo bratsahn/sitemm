@@ -1,4 +1,4 @@
-const { fetchFlashscoreMatchStats, fetchEspnMatchStats, fetchMackolikMatchStats } = require('../lib/providers');
+const { fetchFlashscoreMatchStats, fetchEspnMatchStats, fetchEspnLineups, fetchMackolikMatchStats } = require('../lib/providers');
 
 module.exports = async function handler(req, res) {
   try {
@@ -7,22 +7,44 @@ module.exports = async function handler(req, res) {
     const fsId = req.query && req.query.fsId;
     const espnId = req.query && req.query.espnId;
     const espnLeague = req.query && req.query.espnLeague;
+    const lineupsOnly = req.query && req.query.lineupsOnly === '1';
 
     res.setHeader('Cache-Control', 's-maxage=5, stale-while-revalidate=10');
     res.setHeader('Access-Control-Allow-Origin', '*');
 
-    // 1. Öncelik: Flashscore Canlı İstatistik (Dünyadaki TÜM ligler + xG + Büyük Şans + Gol/Asist/Kart)
+    const hasValidEspn = Boolean(espnId && espnLeague && /^[a-z0-9._-]+$/i.test(espnLeague) && /^\d+$/.test(espnId));
+
+    // Maç başlamadan önce (ilk 11 açıklandıysa) sadece kadroları getir
+    if (lineupsOnly) {
+      if (hasValidEspn) {
+        const lineups = await fetchEspnLineups(espnId, espnLeague);
+        if (lineups) {
+          return res.status(200).json({ ok: true, data: { stats: [], events: [], lineups, source: 'İlk 11' } });
+        }
+      }
+      return res.status(200).json({ ok: false, error: 'İlk 11 henüz açıklanmadı.' });
+    }
+
+    // 1. Öncelik: Flashscore Canlı İstatistik (Dünyadaki TÜM ligler + xG + Gol/Asist/Kart)
+    // ESPN ID varsa paralel olarak İlk 11 (lineups) bilgisini de çekip ekle!
     if (fsId && /^[a-zA-Z0-9_-]{5,16}$/.test(fsId)) {
-      const fsRes = await fetchFlashscoreMatchStats(fsId);
+      const [fsRes, espnLineups] = await Promise.all([
+        fetchFlashscoreMatchStats(fsId),
+        hasValidEspn ? fetchEspnLineups(espnId, espnLeague) : Promise.resolve(null)
+      ]);
       if (fsRes.ok && (fsRes.data?.stats?.length > 0 || fsRes.data?.events?.length > 0)) {
+        if (espnLineups) fsRes.data.lineups = espnLineups;
         return res.status(200).json(fsRes);
+      }
+      if (espnLineups && !hasValidEspn) {
+        return res.status(200).json({ ok: true, data: { stats: [], events: [], lineups: espnLineups, source: 'İlk 11' } });
       }
     }
 
-    // 2. Öncelik: ESPN Canlı İstatistik (Büyük ligler için yedek)
-    if (espnId && espnLeague && /^[a-z0-9._-]+$/i.test(espnLeague) && /^\d+$/.test(espnId)) {
+    // 2. Öncelik: ESPN Canlı İstatistik + İlk 11
+    if (hasValidEspn) {
       const espnRes = await fetchEspnMatchStats(espnId, espnLeague);
-      if (espnRes.ok && espnRes.data?.stats?.length > 0) {
+      if (espnRes.ok && (espnRes.data?.stats?.length > 0 || espnRes.data?.lineups)) {
         return res.status(200).json(espnRes);
       }
     }

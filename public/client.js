@@ -410,6 +410,7 @@
             status: st.status,
             statusDesc: st.statusDesc,
             minute: st.minute,
+            minuteDisplay: found.minuteDisplay || null,
             periodId: found.periodId ?? prev.periodId ?? null,
             fsStage: found.fsStage ?? prev.fsStage ?? null,
             isHT: Boolean(found.isHT || st.statusDesc === 'Devre Arası' || found.fsStage === '38'),
@@ -975,6 +976,80 @@
     }
   }
 
+  function formatLiveMinuteLabel(live) {
+    if (!live) return '';
+    if (live.status === 'finished') {
+      if (live.statusDesc === 'Uzatma Sonu') return 'Uzatma sonu';
+      if (live.statusDesc === 'Penaltılar Sonu') return 'Penaltılar';
+      return 'Maç sonu';
+    }
+    if (live.status === 'inprogress') {
+      if (live.minuteDisplay) return live.minuteDisplay;
+      if (live.statusDesc === 'Devre Arası') return 'Devre arası';
+      if (live.statusDesc === 'Uzatma İY') return 'Uzatma İY';
+      if (live.statusDesc === 'Penaltılar') return 'Penaltılar';
+      return live.minute ? `${live.minute}'` : 'Canlı';
+    }
+    return '';
+  }
+
+  function renderLineupsSection(lineups) {
+    const box = document.getElementById('statsLineupsBox');
+    if (!box) return;
+    if (!lineups || (!lineups.home?.starters?.length && !lineups.away?.starters?.length)) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+
+    const renderTeamCol = (side) => {
+      const startersHtml = (side.starters || []).map(p => {
+        const subMark = p.subbedOut ? '<span class="lu-sub-out" title="Oyundan çıktı">↓</span>' : '';
+        return `
+          <div class="lu-player">
+            <span class="lu-num mono">${p.jersey || '·'}</span>
+            <span class="lu-name">${p.name}${subMark}</span>
+            <span class="lu-pos">${p.pos}</span>
+          </div>
+        `;
+      }).join('');
+
+      const subsHtml = (side.subs || []).length > 0
+        ? `
+          <details class="lu-subs-details">
+            <summary>Yedekler (${side.subs.length})</summary>
+            <div class="lu-subs-list">
+              ${side.subs.map(p => {
+                const subMark = p.subbedIn ? '<span class="lu-sub-in" title="Oyuna girdi">↑</span>' : '';
+                return `<div class="lu-player is-sub"><span class="lu-num mono">${p.jersey || '·'}</span><span class="lu-name">${p.name}${subMark}</span><span class="lu-pos">${p.pos}</span></div>`;
+              }).join('')}
+            </div>
+          </details>
+        `
+        : '';
+
+      return `
+        <div class="lu-col">
+          <div class="lu-team-head">
+            <span class="lu-team-name">${side.team}</span>
+            ${side.formation ? `<span class="lu-form mono">${side.formation}</span>` : ''}
+          </div>
+          <div class="lu-list">${startersHtml}</div>
+          ${subsHtml}
+        </div>
+      `;
+    };
+
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="events-title">İlk 11 ve dizilişler</div>
+      <div class="lu-grid">
+        ${renderTeamCol(lineups.home || {})}
+        ${renderTeamCol(lineups.away || {})}
+      </div>
+    `;
+  }
+
   function renderStatsModalBody(matchId, loading, errorMsg) {
     const m = MATCHES.find(x => x.id === matchId) || onDemandMatches.get(matchId);
     if (!m) return;
@@ -983,8 +1058,8 @@
 
     document.getElementById('statsModalTitle').textContent = `${m.home} - ${m.away}`;
     const minStr = live.status === 'inprogress'
-      ? `CANLI · ${live.statusDesc === 'Devre Arası' ? 'Devre Arası' : (live.minute ? live.minute + "'" : 'Oynanıyor')}`
-      : live.status === 'finished' ? 'MAÇ SONU' : `${m.time} (Başlamadı)`;
+      ? `CANLI · ${formatLiveMinuteLabel(live)}`
+      : live.status === 'finished' ? formatLiveMinuteLabel(live).toUpperCase() : `${m.time} (Başlamadı)`;
     document.getElementById('statsModalSub').textContent = `${leagueName} · ${minStr} · Otomatik 5 sn`;
 
     const hScore = live.status === 'notstarted' ? '—' : (live.homeScore ?? 0);
@@ -1043,6 +1118,10 @@
     const contentEl = document.getElementById('statsContent');
     const eventsEl = document.getElementById('statsEventsBox');
     const ohBox = document.getElementById('statsOddsHistoryBox');
+    const cached = state.statsCache[matchId];
+
+    // İlk 11 açıklandıysa maç başlamadan önce de (ve canlıda/maç sonunda) göster!
+    renderLineupsSection(cached?.lineups || null);
 
     // Başlamamış maçta veya yükleme/hata durumunda önceki maçtan kalan olay/oran geçmişini kesinlikle temizle
     if (live.status === 'notstarted') {
@@ -1065,7 +1144,6 @@
       return;
     }
 
-    const cached = state.statsCache[matchId];
     if (eventsEl) {
       if (cached && Array.isArray(cached.events) && cached.events.length > 0) {
         eventsEl.classList.remove('hidden');
@@ -1226,8 +1304,24 @@
 
   async function fetchMatchStats(matchId, silent = false) {
     const live = state.liveData[matchId];
-    if (!live || live.status === 'notstarted' || (!live.fsId && !live.apiId && !live.espnId)) {
+    if (!live || (!live.fsId && !live.apiId && !live.espnId)) {
       if (state.viewingStatsMatchId === matchId) renderStatsModalBody(matchId, false, null);
+      return;
+    }
+
+    // Maç başlamadıysa sadece ESPN İlk 11'i (açıklandıysa) kontrol et
+    if (live.status === 'notstarted') {
+      if (state.viewingStatsMatchId === matchId) renderStatsModalBody(matchId, false, null);
+      if (live.espnId && live.espnLeague && !state.statsCache[matchId]?.lineups) {
+        try {
+          const r = await fetch(`/api/match-stats?espnId=${encodeURIComponent(live.espnId)}&espnLeague=${encodeURIComponent(live.espnLeague)}&lineupsOnly=1`);
+          const j = await r.json();
+          if (j.ok && j.data?.lineups) {
+            state.statsCache[matchId] = { ...(state.statsCache[matchId] || {}), lineups: j.data.lineups };
+            if (state.viewingStatsMatchId === matchId) renderStatsModalBody(matchId, false, null);
+          }
+        } catch {}
+      }
       return;
     }
 
@@ -1392,7 +1486,7 @@
   function openStatsModal(matchId, autoPlayStream = false) {
     state.viewingStatsMatchId = matchId;
     // Önceki maçtan kalan tüm dinamik kutuları anında temizle
-    ['statsStreamBox', 'statsEventsBox', 'statsOddsHistoryBox', 'statsIntlOddsBox'].forEach(id => {
+    ['statsStreamBox', 'statsEventsBox', 'statsLineupsBox', 'statsOddsHistoryBox', 'statsIntlOddsBox'].forEach(id => {
       const el = document.getElementById(id);
       if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
     });
@@ -1672,12 +1766,10 @@
 
       let minuteHtml = `<span class="minute-text">${m.time}</span>`;
       if (live.status === 'inprogress') {
-        const minLabel = live.statusDesc === 'Devre Arası'
-          ? 'Devre arası'
-          : (live.minute ? `${live.minute}'` : 'Canlı');
+        const minLabel = formatLiveMinuteLabel(live);
         minuteHtml = `<span class="minute-text is-live"><span class="live-dot"></span>${minLabel}</span>`;
       } else if (live.status === 'finished') {
-        minuteHtml = `<span class="minute-text is-ft">Maç sonu</span>`;
+        minuteHtml = `<span class="minute-text is-ft">${formatLiveMinuteLabel(live)}</span>`;
       }
 
       const hScore = live.status === 'notstarted' ? '—' : (live.homeScore ?? 0);

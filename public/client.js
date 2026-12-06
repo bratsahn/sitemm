@@ -637,7 +637,7 @@
                 <span class="pick-label">${p.label}</span>
               </div>
               <div class="pick-right">
-                <span class="odd-val">${Number(p.odd).toFixed(2)}</span>
+                ${Number(p.odd) > 0 ? `<span class="odd-val">${Number(p.odd).toFixed(2)}</span>` : `<span class="odd-val" style="color:var(--text-3)">Askıda</span>`}
                 <span class="status-text ${statusClass(ev.state)}">${statusLabel}</span>
               </div>
             </div>

@@ -110,13 +110,28 @@ function generateOnDemandAnalysis(home, away, league, country, odds, isLive, liv
     picks.push({ label: 'KG Yok', odd: kgy, rule: 'KG_YOK', primary: picks.length === 0 });
   }
 
-  // Hiçbiri tetiklenmediyse en düşük riskli ana seçeneği koy
+  // Oranlar askıda veya iddaa'da kapalı olsa bile canlı skor/dakikaya göre anlık tahmin üret
   if (picks.length === 0) {
     if (m1 && m2) {
       const favIsHome = m1 <= m2;
       picks.push({ label: favIsHome ? 'MS 1' : 'MS 2', odd: favIsHome ? m1 : m2, rule: favIsHome ? 'MS_1' : 'MS_2', primary: true });
     } else if (u25) {
       picks.push({ label: '2.5 Üst', odd: u25, rule: 'OU_25_U', primary: true });
+    } else if (isLive && liveScore) {
+      const h = liveScore.home, a = liveScore.away, tot = h + a;
+      if (tot === 0) {
+        picks.push({ label: '1.5 Üst (Canlı)', odd: 0, rule: 'OU_15_U', primary: true });
+        notes.push('Oranlar şu an askıda/kapalı; 0-0 giden mücadelede kalan sürede gol kilidinin açılması beklenir.');
+      } else if (tot === 1) {
+        picks.push({ label: '2.5 Üst (Canlı)', odd: 0, rule: 'OU_25_U', primary: true });
+        picks.push({ label: 'KG Var (Canlı)', odd: 0, rule: 'KG_VAR', primary: false });
+        notes.push('Tek farklı skor gerideki ekibi hücuma zorlayacağından karşılıklı gol ve 2.5 üst öne çıkar.');
+      } else {
+        const leader = h > a ? `${home} (MS 1)` : a > h ? `${away} (MS 2)` : '3.5 Üst (Canlı)';
+        const rule = h > a ? 'MS_1' : a > h ? 'MS_2' : 'OU_35_U';
+        picks.push({ label: leader, odd: 0, rule, primary: true });
+        notes.push('Yüksek skorlu giden maçta mevcut oyun akışı öne çıkan tarafı destekliyor.');
+      }
     }
     if (notes.length === 0) {
       notes.push(`${country ? country + ' ' : ''}${league} bültenindeki oran yapısına göre dengeli bir mücadele bekleniyor.`);

@@ -150,6 +150,7 @@
             <span>Olası kazanç</span>
             <strong id="couponPayout" class="mono">0.00 TL</strong>
           </div>
+          <button id="btnAnalyzeCoupon" class="btn btn-primary coupon-analyze-btn hidden">Kuponu yorumlat</button>
           <button id="btnClearCustom" class="btn btn-danger-ghost hidden">Kuponu temizle</button>
         </div>
       </div>
@@ -231,6 +232,22 @@
           <button type="button" id="btnSkipNotif" class="btn-link notif-btn-alt">Bildirimsiz favorile</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Kupon Yorumlatma Penceresi -->
+  <div id="couponAnalysisModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="caModalTitle">
+    <div class="modal-backdrop" id="caBackdrop"></div>
+    <div class="modal-box">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div>
+          <h3 id="caModalTitle">Kupon yorumu ve öneriler</h3>
+          <span id="caModalSub" class="modal-sub">Oran, olasılık ve risk analizi</span>
+        </div>
+        <button id="caClose" class="icon-btn" aria-label="Kapat">&times;</button>
+      </div>
+      <div id="caModalBody" class="modal-body"></div>
     </div>
   </div>
 

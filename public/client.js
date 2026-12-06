@@ -1208,8 +1208,9 @@
         modalPicksEl.innerHTML = m.picks.map(p => {
           const ev = Evaluator.evaluate(p.rule, live);
           const statusLabel = ev.label === 'TUTTU' ? 'Tuttu' : ev.label === 'YATTI' ? 'Yattı' : ev.label;
+          const canAdd = Number(p.odd) > 1.01;
           return `
-            <div class="pick-row ${p.primary ? 'is-primary' : ''}">
+            <div class="pick-row ${p.primary ? 'is-primary' : ''}" ${canAdd ? `data-add-match="${m.id}" data-add-label="${p.label}" data-add-odd="${p.odd}" data-add-rule="${p.rule}" title="Kuponuma ekle"` : ''}>
               <div class="pick-left">
                 ${p.primary ? '<span class="pick-tag">Ana</span>' : ''}
                 <span class="pick-label">${p.label}</span>
@@ -1688,12 +1689,132 @@
   }
 
   function addToCustomCoupon(matchId, label, odd, rule) {
-    if (!odd) return;
+    if (!odd || Number(odd) <= 1.01) return;
+    // Tüm bültenden aranan bir maçsa kuponda takımların görünmesi için MATCHES'e kaydet
+    if (!MATCHES.some(x => x.id === matchId)) {
+      const od = onDemandMatches.get(matchId);
+      if (od) {
+        MATCHES.push({
+          ...od,
+          aliasesHome: [od.home.toLowerCase()],
+          aliasesAway: [od.away.toLowerCase()]
+        });
+      }
+    }
     state.customLegs = state.customLegs.filter(l => l.matchId !== matchId);
     state.customLegs.push({ matchId, label, odd: Number(odd), rule });
     saveCustomLegs();
     state.activeCoupon = 'custom';
     renderCoupon();
+    const m = MATCHES.find(x => x.id === matchId) || onDemandMatches.get(matchId);
+    if (m) showToast('Kuponuma eklendi', `${m.home} - ${m.away} · ${label} (${Number(odd).toFixed(2)})`);
+  }
+
+  // ==================== KUPON YORUMLATMA PENCERESİ ====================
+  function closeCouponAnalysisModal() {
+    document.getElementById('couponAnalysisModal')?.classList.add('hidden');
+    if (!state.viewingStatsMatchId) document.body.style.overflow = '';
+  }
+
+  async function openCouponAnalysisModal() {
+    const modal = document.getElementById('couponAnalysisModal');
+    const bodyEl = document.getElementById('caModalBody');
+    const subEl = document.getElementById('caModalSub');
+    if (!modal || !bodyEl) return;
+
+    let legs = [];
+    if (state.activeCoupon === 'custom') {
+      legs = state.customLegs;
+    } else {
+      const preset = PRESET_COUPONS.find(c => c.id === state.activeCoupon);
+      legs = preset ? preset.legs : [];
+    }
+    if (legs.length === 0) return;
+
+    closeCouponDrawer();
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    subEl.textContent = `${legs.length} maç · Oran, olasılık ve risk analizi`;
+    bodyEl.innerHTML = `<div class="empty-state">Kuponun analiz ediliyor...</div>`;
+
+    const payloadLegs = legs.map(leg => {
+      const m = MATCHES.find(x => x.id === leg.matchId) || onDemandMatches.get(leg.matchId);
+      const live = getEffectiveLive(leg.matchId);
+      return {
+        matchId: leg.matchId,
+        home: m ? m.home : 'Ev',
+        away: m ? m.away : 'Deplasman',
+        league: m ? m.league : '',
+        label: leg.label,
+        odd: Number(leg.odd),
+        rule: leg.rule,
+        trap: Boolean(m?.trap),
+        odds: m?.odds || {},
+        live: {
+          status: live.status,
+          homeScore: live.homeScore,
+          awayScore: live.awayScore,
+          minute: live.minute
+        }
+      };
+    });
+
+    try {
+      const res = await fetch('/api/analyze-coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ legs: payloadLegs, stake: state.stake })
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        bodyEl.innerHTML = `<div class="empty-state">${json.error || 'Kupon yorumlanamadı.'}</div>`;
+        return;
+      }
+
+      const isCustom = state.activeCoupon === 'custom';
+      const toneClass = `is-${json.verdictTone || 'mid'}`;
+
+      bodyEl.innerHTML = `
+        <div class="ca-summary">
+          <div class="ca-summary-top">
+            <div>
+              <div class="ca-verdict ${toneClass}">${json.verdictTitle}</div>
+              <div class="ca-sub-metrics">Toplam oran <strong class="mono">${json.totalOdd.toFixed(2)}</strong> · Tahmini olasılık <strong class="mono">%${json.combinedProb}</strong></div>
+            </div>
+            <div class="ca-score-pill ${toneClass} mono">${json.overallScore}/100</div>
+          </div>
+          <p class="ca-summary-text">${json.summary}</p>
+        </div>
+        <div class="ca-legs-list">
+          ${json.legs.map(l => {
+            const swapBtn = (isCustom && l.alternative)
+              ? `<button type="button" class="btn btn-primary ca-act-btn" data-ca-swap="${l.matchId}" data-ca-label="${l.alternative.label}" data-ca-odd="${l.alternative.odd}" data-ca-rule="${l.alternative.rule}">Değiştir: ${l.alternative.label} (${l.alternative.odd.toFixed(2)})</button>`
+              : '';
+            const removeBtn = (isCustom && (l.riskCode === 'high' || l.riskCode === 'trap') && legs.length > 1)
+              ? `<button type="button" class="btn-link ca-act-btn" data-ca-remove="${l.matchId}">Kupondan çıkar</button>`
+              : '';
+            return `
+              <div class="ca-leg-card">
+                <div class="ca-leg-head">
+                  <span class="ca-leg-match">${l.matchTitle}</span>
+                  <span class="ca-risk-badge is-${l.riskCode}">${l.risk} · ${l.score}</span>
+                </div>
+                <div class="ca-leg-pick">
+                  <strong>${l.label}</strong>
+                  <span class="mono">${l.odd.toFixed(2)}</span>
+                  <span class="ca-prob">~%${l.prob}</span>
+                </div>
+                <p class="ca-leg-comment">${l.comment}</p>
+                <div class="ca-leg-action">${l.actionText}</div>
+                ${(swapBtn || removeBtn) ? `<div class="ca-actions">${swapBtn}${removeBtn}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } catch {
+      bodyEl.innerHTML = `<div class="empty-state">Kupon yorumlama servisi geçici olarak yanıt vermedi.</div>`;
+    }
   }
 
   // ==================== EKRAN ÇİZİMİ ====================
@@ -1997,6 +2118,9 @@
       legs = preset ? preset.legs : [];
     }
 
+    const analyzeBtn = document.getElementById('btnAnalyzeCoupon');
+    if (analyzeBtn) analyzeBtn.classList.toggle('hidden', legs.length === 0);
+
     const legsEl = document.getElementById('couponLegs');
     const badgeEl = document.getElementById('couponStatusBadge');
 
@@ -2131,6 +2255,45 @@
     state.customLegs = [];
     saveCustomLegs();
     renderCoupon();
+  });
+
+  document.getElementById('btnAnalyzeCoupon')?.addEventListener('click', openCouponAnalysisModal);
+  document.getElementById('caClose')?.addEventListener('click', closeCouponAnalysisModal);
+  document.getElementById('caBackdrop')?.addEventListener('click', closeCouponAnalysisModal);
+
+  document.getElementById('caModalBody')?.addEventListener('click', e => {
+    const swapBtn = e.target.closest('[data-ca-swap]');
+    if (swapBtn) {
+      addToCustomCoupon(
+        Number(swapBtn.dataset.caSwap),
+        swapBtn.dataset.caLabel,
+        Number(swapBtn.dataset.caOdd),
+        swapBtn.dataset.caRule
+      );
+      openCouponAnalysisModal();
+      return;
+    }
+    const rmBtn = e.target.closest('[data-ca-remove]');
+    if (rmBtn) {
+      const id = Number(rmBtn.dataset.caRemove);
+      state.customLegs = state.customLegs.filter(l => l.matchId !== id);
+      saveCustomLegs();
+      renderCoupon();
+      if (state.customLegs.length > 0) openCouponAnalysisModal();
+      else closeCouponAnalysisModal();
+    }
+  });
+
+  // Maç detay penceresindeki tahminlere (tüm bültenden aranan maçlar dahil) tıklayınca Kuponuma ekle
+  document.getElementById('statsModalPicks')?.addEventListener('click', e => {
+    const addEl = e.target.closest('[data-add-match]');
+    if (!addEl) return;
+    addToCustomCoupon(
+      Number(addEl.dataset.addMatch),
+      addEl.dataset.addLabel,
+      Number(addEl.dataset.addOdd),
+      addEl.dataset.addRule
+    );
   });
 
   document.getElementById('matchesContainer').addEventListener('click', e => {

@@ -2177,3 +2177,144 @@ html, body {
   .pitch-badge { width: 25px; height: 25px; font-size: 10.5px; }
   .pitch-name { font-size: 9.5px; max-width: 58px; }
 }
+
+/* Kupon Yorumlatma Penceresi */
+.coupon-analyze-btn {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 38px;
+  font-size: 13px;
+}
+
+.ca-summary {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctrl);
+  padding: 12px 14px;
+}
+
+.ca-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.ca-verdict {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.ca-verdict.is-safe { color: var(--accent); }
+.ca-verdict.is-high, .ca-verdict.is-trap { color: var(--danger); }
+
+.ca-sub-metrics {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.ca-sub-metrics strong { color: var(--text); }
+
+.ca-score-pill {
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  flex-shrink: 0;
+}
+.ca-score-pill.is-safe { color: var(--accent); border-color: rgba(34, 165, 89, 0.35); }
+.ca-score-pill.is-high, .ca-score-pill.is-trap { color: var(--danger); border-color: rgba(217, 83, 79, 0.35); }
+
+.ca-summary-text {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.ca-legs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ca-leg-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctrl);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ca-leg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ca-leg-match {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ca-risk-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.ca-risk-badge.is-safe { color: var(--accent); background: rgba(34, 165, 89, 0.12); }
+.ca-risk-badge.is-high, .ca-risk-badge.is-trap { color: var(--danger); background: rgba(217, 83, 79, 0.12); }
+
+.ca-leg-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.ca-prob {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.ca-leg-comment {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.ca-leg-action {
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 9px;
+  line-height: 1.4;
+}
+
+.ca-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.ca-act-btn {
+  font-size: 12px;
+  padding: 6px 10px;
+}

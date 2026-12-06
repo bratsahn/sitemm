@@ -110,50 +110,12 @@
     return { status: type, statusDesc: desc, minute };
   }
 
-  function loadLockedAutoMatches() {
-    try {
-      const raw = localStorage.getItem(`iddaa_locked_auto_v2_${TODAY_STR}`);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  }
-
-  function saveLockedAutoMatches(map) {
-    try {
-      localStorage.setItem(`iddaa_locked_auto_v2_${TODAY_STR}`, JSON.stringify(map));
-    } catch {}
-  }
-
-  const lockedAutoMap = loadLockedAutoMatches();
-
-  // Sayfa yenilendiğinde daha önce yakalanmış otomatik maçları ilk verilen oranlarıyla geri yükle
-  for (const saved of Object.values(lockedAutoMap)) {
-    const exists = MATCHES.some(existing =>
-      (teamMatches(saved.home, existing.aliasesHome) && teamMatches(saved.away, existing.aliasesAway)) ||
-      existing.id === saved.id
-    );
-    if (!exists) {
-      if (saved.leagueKey === 'canli_test') MATCHES.unshift(saved);
-      else MATCHES.push(saved);
-      if (saved.comment) COMMENTS[saved.id] = saved.comment;
-    }
-  }
-
-  function loadLockedLivePicks() {
-    try {
-      const raw = localStorage.getItem(`iddaa_locked_live_picks_${TODAY_STR}`);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  }
-
-  function saveLockedLivePicks(map) {
-    try {
-      localStorage.setItem(`iddaa_locked_live_picks_${TODAY_STR}`, JSON.stringify(map));
-    } catch {}
-  }
+  // Merkezi Redis veritabanı aktif olduğu için cihaza özel eski otomatik maç önbelleğini temizle
+  // Böylece bilgisayar, telefon ve yeni giren herkes birebir aynı güncel listeyi görür
+  try {
+    localStorage.removeItem(`iddaa_locked_auto_v2_${TODAY_STR}`);
+    localStorage.removeItem(`iddaa_locked_live_picks_${TODAY_STR}`);
+  } catch {}
 
   function loadOddsHistory() {
     try {
@@ -357,20 +319,6 @@
     }
   }
 
-  const lockedLivePicksMap = loadLockedLivePicks();
-
-  // Daha önce mevcut maçlara eklenmiş kilitli canlı önerileri geri yükle
-  for (const [mIdStr, extraPicks] of Object.entries(lockedLivePicksMap)) {
-    const target = MATCHES.find(x => x.id === Number(mIdStr));
-    if (target && Array.isArray(extraPicks)) {
-      for (const lp of extraPicks) {
-        if (!target.picks.some(p => p.rule === lp.rule)) {
-          target.picks.push(lp);
-        }
-      }
-    }
-  }
-
   async function syncAutoPicks() {
     try {
       const res = await fetch(`/api/auto-picks?date=${TODAY_STR}`);
@@ -378,20 +326,14 @@
       if (!json.ok || !Array.isArray(json.matches)) return;
 
       let added = 0;
-      let lockedChanged = false;
       for (const am of json.matches) {
         if (am.isLiveOnly) {
           // Canlı tahminler ayrı bir kart olarak SADECE Canlı sekmesinde (ve Tümü'nde) görünür;
           // Seçili Bülten'deki maç öncesi karta asla karışmaz!
           const liveExists = MATCHES.some(x => x.isLiveOnly && (x.id === am.id || (teamMatches(am.home, x.aliasesHome) && teamMatches(am.away, x.aliasesAway))));
           if (!liveExists) {
-            const lockedCopy = lockedAutoMap[am.id] || am;
-            if (!lockedAutoMap[am.id]) {
-              lockedAutoMap[am.id] = lockedCopy;
-              lockedChanged = true;
-            }
-            MATCHES.unshift(lockedCopy);
-            if (lockedCopy.comment) COMMENTS[lockedCopy.id] = lockedCopy.comment;
+            MATCHES.unshift(am);
+            if (am.comment) COMMENTS[am.id] = am.comment;
             added++;
           }
           continue;
@@ -400,17 +342,11 @@
         // Maç öncesi Seçili Bülten maçları
         const preExists = MATCHES.some(x => !x.isLiveOnly && ((teamMatches(am.home, x.aliasesHome) && teamMatches(am.away, x.aliasesAway)) || x.id === am.id));
         if (!preExists) {
-          const lockedCopy = lockedAutoMap[am.id] || am;
-          if (!lockedAutoMap[am.id]) {
-            lockedAutoMap[am.id] = lockedCopy;
-            lockedChanged = true;
-          }
-          MATCHES.push(lockedCopy);
-          if (lockedCopy.comment) COMMENTS[lockedCopy.id] = lockedCopy.comment;
+          MATCHES.push(am);
+          if (am.comment) COMMENTS[am.id] = am.comment;
           added++;
         }
       }
-      if (lockedChanged) saveLockedAutoMatches(lockedAutoMap);
       archiveTodayMatches();
 
       // Yeni güne geçildiğinde günün otomatik Banko / Yüksek Oran / Karışık kuponlarını yükle

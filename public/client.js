@@ -452,7 +452,75 @@
 
   let swRegistration = null;
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').then(reg => { swRegistration = reg; }).catch(() => {});
+    navigator.serviceWorker.register('/sw.js').then(reg => {
+      swRegistration = reg;
+      // İzin zaten verilmişse arka plan Web Push aboneliğini otomatik yenile ve favorileri eşitle
+      if ('Notification' in window && Notification.permission === 'granted') {
+        ensureWebPushSubscribed(false);
+      }
+    }).catch(() => {});
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    const out = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; i++) out[i] = rawData.charCodeAt(i);
+    return out;
+  }
+
+  function buildFavoriteSyncPayload() {
+    const list = [];
+    for (const id of favoriteIds) {
+      const m = MATCHES.find(x => x.id === id) || favCustomMatches[id] || onDemandMatches.get(id);
+      if (m) {
+        list.push({
+          id: m.id,
+          home: m.home,
+          away: m.away,
+          aliasesHome: m.aliasesHome || [m.home.toLowerCase()],
+          aliasesAway: m.aliasesAway || [m.away.toLowerCase()]
+        });
+      }
+    }
+    return list;
+  }
+
+  async function ensureWebPushSubscribed(syncEvenWithoutSub = true) {
+    try {
+      let sub = null;
+      if ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'granted') {
+        const reg = swRegistration || await navigator.serviceWorker.ready;
+        swRegistration = reg;
+        sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          const keyRes = await fetch('/api/push-subscribe');
+          const keyJson = await keyRes.json();
+          if (keyJson.ok && keyJson.publicKey) {
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(keyJson.publicKey)
+            });
+          }
+        }
+      }
+      if (sub || syncEvenWithoutSub) {
+        await fetch('/api/push-subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            deviceId: DEVICE_ID,
+            subscription: sub ? sub.toJSON() : null,
+            favorites: buildFavoriteSyncPayload(),
+            isMobile: IS_MOBILE_DEVICE
+          })
+        });
+      }
+      return Boolean(sub);
+    } catch {
+      return false;
+    }
   }
 
   function loadFavIds() {
@@ -647,6 +715,7 @@
     }
     if (state.viewingStatsMatchId === matchId) updateModalStarBtn(matchId);
     pingTelemetry('fav_update');
+    ensureWebPushSubscribed(true);
     renderAll();
   }
 
@@ -660,6 +729,7 @@
     }
     if (state.viewingStatsMatchId === matchId) updateModalStarBtn(matchId);
     pingTelemetry('fav_update');
+    ensureWebPushSubscribed(true);
     renderAll();
   }
 
@@ -1857,7 +1927,20 @@
   document.getElementById('matchesContainer').addEventListener('click', e => {
     const testNotifBtn = e.target.closest('[data-test-notif]');
     if (testNotifBtn) {
-      sendMatchNotification('Bildirim testi başarılı', 'Favori maçlarının gol, devre arası ve maç sonu bildirimleri anlık düşecek.', true);
+      ensureWebPushSubscribed(true).then(async (hasSub) => {
+        if (hasSub) {
+          const r = await fetch('/api/push-subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'test', deviceId: DEVICE_ID })
+          }).then(x => x.json()).catch(() => ({ ok: false }));
+          if (r.ok && r.sent) {
+            showToast('Sunucu Push gönderildi', 'Telefonuna gerçek arka plan (APNs/FCM) bildirimi yollandı.', true);
+            return;
+          }
+        }
+        sendMatchNotification('Bildirim testi başarılı', 'Favori maçlarının gol, devre arası ve maç sonu bildirimleri anlık düşecek.', true);
+      });
       return;
     }
 
@@ -1865,9 +1948,10 @@
     if (enableNotifBtn) {
       localStorage.setItem(NOTIF_PROMPTED_KEY, '1');
       if ('Notification' in window) {
-        Notification.requestPermission().then(perm => {
+        Notification.requestPermission().then(async (perm) => {
           if (perm === 'granted') {
-            sendMatchNotification('Bildirimler açıldı', 'Favori maçlarının tüm olayları bu cihaza anlık gelecek.', true);
+            await ensureWebPushSubscribed(true);
+            sendMatchNotification('Bildirimler açıldı', 'Uygulama kapalıyken bile favori maçlarının olayları bu cihaza gelecek.', true);
           }
           renderMatches();
         }).catch(() => {});
@@ -1937,7 +2021,8 @@
       if ('Notification' in window) {
         const perm = await Notification.requestPermission();
         if (perm === 'granted') {
-          sendMatchNotification('Bildirimler açıldı', 'Favori maçlarının tüm olayları bu cihaza anlık gelecek.');
+          await ensureWebPushSubscribed(true);
+          sendMatchNotification('Bildirimler açıldı', 'Uygulama kapalıyken bile favori maçlarının tüm olayları bu cihaza gelecek.');
         }
       }
     } catch {}

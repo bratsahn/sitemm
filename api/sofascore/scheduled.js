@@ -57,6 +57,12 @@ module.exports = async function handler(req, res) {
           );
           if (fsMatch) {
             ev.fsId = fsMatch.fsId;
+            ev.fsStage = fsMatch.stage || null;
+            if (fsMatch.stage === '12') ev.periodId = 1;
+            else if (fsMatch.stage === '13') ev.periodId = 2;
+            if (fsMatch.isHT) ev.isHT = true;
+            else if (fsMatch.stage === '13') ev.isHT = false;
+
             // Flashscore anlık skor & durum senkronizasyonu (Mackolik gecikmesini sıfırlar!)
             const fsStatus = fsMatch.status === '2' ? 'inprogress' : fsMatch.status === '3' ? 'finished' : 'notstarted';
             if (fsStatus === 'inprogress' && ev.status?.type === 'notstarted') {

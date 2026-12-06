@@ -410,6 +410,9 @@
             status: st.status,
             statusDesc: st.statusDesc,
             minute: st.minute,
+            periodId: found.periodId ?? prev.periodId ?? null,
+            fsStage: found.fsStage ?? prev.fsStage ?? null,
+            isHT: Boolean(found.isHT || st.statusDesc === 'Devre Arası' || found.fsStage === '38'),
             homeScore: found.homeScore?.current ?? null,
             awayScore: found.awayScore?.current ?? null,
             htHome: found.homeScore?.period1 ?? null,
@@ -626,9 +629,15 @@
 
     // Mevcut canlı durumu başlangıç (baseline) olarak kaydet ki eski olaylar tekrar bildirim atmasın
     const cur = getEffectiveLive(matchId);
+    const curIsHT = Boolean(cur.isHT || cur.statusDesc === 'Devre Arası' || cur.fsStage === '38');
     favPrevSnapshot[matchId] = {
       status: cur.status,
       statusDesc: cur.statusDesc || '',
+      isHT: curIsHT,
+      periodId: cur.periodId ?? null,
+      fsStage: cur.fsStage ?? null,
+      minute: cur.minute ?? null,
+      secondHalfSent: cur.periodId === 2 || cur.fsStage === '13' || (cur.minute !== null && cur.minute >= 46 && !curIsHT),
       homeScore: cur.homeScore ?? 0,
       awayScore: cur.awayScore ?? 0
     };
@@ -727,17 +736,28 @@
     const hNow = curLive.homeScore ?? 0;
     const aNow = curLive.awayScore ?? 0;
     const descNow = curLive.statusDesc || '';
+    const isHTNow = Boolean(curLive.isHT || descNow === 'Devre Arası' || curLive.fsStage === '38');
+    const periodNow = curLive.periodId ?? null;
+    const stageNow = curLive.fsStage ?? null;
+    const minNow = curLive.minute ?? null;
 
     // İlk eşleşmede sadece mevcut durumu kaydet (sayfa açılışında sahte bildirim atma)
     if (!prev) {
       favPrevSnapshot[m.id] = {
         status: curLive.status,
         statusDesc: descNow,
+        isHT: isHTNow,
+        periodId: periodNow,
+        fsStage: stageNow,
+        minute: minNow,
+        secondHalfSent: periodNow === 2 || stageNow === '13' || (minNow !== null && minNow >= 46 && !isHTNow),
         homeScore: hNow,
         awayScore: aNow
       };
       return;
     }
+
+    let secondHalfSent = Boolean(prev.secondHalfSent);
 
     // 1. Maç başladı
     if (prev.status === 'notstarted' && curLive.status === 'inprogress') {
@@ -747,7 +767,7 @@
     // 2. Gol oldu! (Hem canlıda hem de 90+'da bitişle aynı anda düşen gollerde çalışır)
     if (curLive.status !== 'notstarted' && (hNow > prev.homeScore || aNow > prev.awayScore)) {
       const scorerTeam = hNow > prev.homeScore ? m.home : m.away;
-      const minText = curLive.minute ? `${curLive.minute}'` : (curLive.status === 'finished' ? 'MS' : 'Canlı');
+      const minText = minNow ? `${minNow}'` : (curLive.status === 'finished' ? 'MS' : 'Canlı');
       sendMatchNotification(
         `GOL! ${scorerTeam}`,
         `${m.home} ${hNow}-${aNow} ${m.away} (${minText})`,
@@ -756,13 +776,20 @@
       pollGoalScorerForFavorite(m, curLive, 0);
     }
 
-    // 3. Devre arasına girdi
-    if (prev.statusDesc !== 'Devre Arası' && descNow === 'Devre Arası') {
+    // 3. Devre arasına girdi (Mackolik İY veya Flashscore stage=38)
+    if (!prev.isHT && isHTNow) {
       sendMatchNotification('Devre arası', `${m.home} ${hNow}-${aNow} ${m.away} · İlk yarı sona erdi.`);
     }
 
-    // 4. İkinci yarı başladı
-    if (prev.statusDesc === 'Devre Arası' && curLive.status === 'inprogress' && descNow !== 'Devre Arası') {
+    // 4. İkinci yarı başladı (Devre arası çıkışı, periodId 1->2, Flashscore stage->13 veya dk 45->46+)
+    const crossedToSecondHalf =
+      (prev.isHT && curLive.status === 'inprogress' && !isHTNow) ||
+      (prev.periodId === 1 && periodNow === 2) ||
+      (prev.fsStage && prev.fsStage !== '13' && stageNow === '13') ||
+      (prev.minute !== null && prev.minute <= 45 && minNow !== null && minNow >= 46 && minNow <= 52 && !isHTNow);
+
+    if (!secondHalfSent && curLive.status === 'inprogress' && crossedToSecondHalf) {
+      secondHalfSent = true;
       sendMatchNotification('İkinci yarı başladı', `${m.home} ${hNow}-${aNow} ${m.away}`);
     }
 
@@ -774,6 +801,11 @@
     favPrevSnapshot[m.id] = {
       status: curLive.status,
       statusDesc: descNow,
+      isHT: isHTNow,
+      periodId: periodNow,
+      fsStage: stageNow,
+      minute: minNow,
+      secondHalfSent,
       homeScore: hNow,
       awayScore: aNow
     };

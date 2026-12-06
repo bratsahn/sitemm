@@ -538,9 +538,45 @@
     } catch {}
   }
 
+  // ==================== ANONİM TELEMETRİ (ADMİN PANELİ İÇİN) ====================
+  function getOrCreateDeviceId() {
+    try {
+      let id = localStorage.getItem('iddaa_dev_id_v1');
+      if (!id) {
+        id = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+        localStorage.setItem('iddaa_dev_id_v1', id);
+      }
+      return id;
+    } catch {
+      return 'dev_anon';
+    }
+  }
+
+  const DEVICE_ID = getOrCreateDeviceId();
+  const IS_MOBILE_DEVICE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.innerWidth <= 768;
+
+  function pingTelemetry(type, extra = {}) {
+    try {
+      const notifPerm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type,
+          deviceId: DEVICE_ID,
+          isMobile: IS_MOBILE_DEVICE,
+          notifPerm,
+          favCount: favoriteIds.size,
+          ...extra
+        })
+      }).catch(() => {});
+    } catch {}
+  }
+
   function sendMatchNotification(title, body, isGoal = false) {
     showToast(title, body, isGoal);
     playAlertChime(isGoal);
+    pingTelemetry('notif_sent', { title, detail: body });
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     try {
       const opts = {
@@ -601,6 +637,7 @@
       showToast('Favorilere eklendi', `${m.home} - ${m.away} · Maç olayları bu cihaza bildirilecek.`);
     }
     if (state.viewingStatsMatchId === matchId) updateModalStarBtn(matchId);
+    pingTelemetry('fav_update');
     renderAll();
   }
 
@@ -613,6 +650,7 @@
       saveFavCustomMatches();
     }
     if (state.viewingStatsMatchId === matchId) updateModalStarBtn(matchId);
+    pingTelemetry('fav_update');
     renderAll();
   }
 
@@ -1916,6 +1954,8 @@
   loadYesterdayReport();
   syncAutoPicks();
   syncLiveScores();
+  pingTelemetry('visit');
+  setInterval(() => { if (!document.hidden) pingTelemetry('heartbeat'); }, 180000);
   let bgTick = 0;
   setInterval(() => {
     if (!document.hidden) {

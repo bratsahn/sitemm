@@ -355,11 +355,26 @@ function buildAutoCoupons(preMatches) {
   ];
 }
 
+const { isPersistentConfigured, getDayStore, saveDayStore } = require('../lib/store');
+
 module.exports = async function handler(req, res) {
   try {
     const dateStr = (req.query && req.query.date) || getIstanbulDateStr();
-    res.setHeader('Cache-Control', 's-maxage=45, stale-while-revalidate=30');
+    const readonly = req.query && req.query.readonly === '1';
+    res.setHeader('Cache-Control', readonly ? 's-maxage=300, stale-while-revalidate=600' : 's-maxage=25, stale-while-revalidate=30');
     res.setHeader('Access-Control-Allow-Origin', '*');
+
+    // Geçmiş gün ("Dün raporu") için sadece depodan oku, yeni tarama yapma
+    if (readonly) {
+      const archived = await getDayStore(dateStr);
+      return res.status(200).json({
+        ok: true,
+        date: dateStr,
+        persistent: isPersistentConfigured(),
+        matches: archived.matches || [],
+        autoCoupons: archived.autoCoupons || []
+      });
+    }
 
     const hdr = {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -367,7 +382,8 @@ module.exports = async function handler(req, res) {
       'Referer': 'https://www.mackolik.com/'
     };
 
-    const [iddaaPreRes, iddaaLiveRes, mkRes, standingsMap] = await Promise.all([
+    const [savedDay, iddaaPreRes, iddaaLiveRes, mkRes, standingsMap] = await Promise.all([
+      getDayStore(dateStr),
       fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0', { headers: hdr }).then(r => r.json()).catch(() => null),
       fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=1&version=0', { headers: hdr }).then(r => r.json()).catch(() => null),
       fetch(`https://www.mackolik.com/perform/p0/ajax/components/competition/livescores/json?sports[]=Soccer&matchDate=${dateStr}`, { headers: hdr }).then(r => r.json()).catch(() => null),
@@ -509,19 +525,48 @@ module.exports = async function handler(req, res) {
     const selectedPre = candidates.sort((a, b) => a.time.localeCompare(b.time));
     selectedPre.forEach(x => delete x._score);
 
-    const autoCoupons = buildAutoCoupons(selectedPre);
+    // Gün içi TÜM tahminleri (sabah/gece bitenler + canlıya düşenler + maç öncesi) merkezi depoda birleştir ve kilitle!
+    // Yeni güne (dateStr) geçildiğinde anahtar otomatik sıfırlanır.
+    const mergedMatches = Array.isArray(savedDay?.matches) ? [...savedDay.matches] : [];
+    const existingIds = new Set(mergedMatches.map(m => m.id));
+    let storeChanged = false;
+
+    for (const m of [...selectedLive, ...selectedPre]) {
+      if (!existingIds.has(m.id)) {
+        mergedMatches.push(m);
+        existingIds.add(m.id);
+        storeChanged = true;
+      }
+    }
+
+    const allLive = mergedMatches.filter(m => m.isLiveOnly);
+    const allPre = mergedMatches.filter(m => !m.isLiveOnly).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    const orderedMatches = [...allLive, ...allPre];
+
+    let autoCoupons = (Array.isArray(savedDay?.autoCoupons) && savedDay.autoCoupons.length > 0)
+      ? savedDay.autoCoupons
+      : buildAutoCoupons(allPre);
+
+    if ((!savedDay?.autoCoupons || savedDay.autoCoupons.length === 0) && autoCoupons.some(c => c.legs.length > 0)) {
+      storeChanged = true;
+    }
+
+    if (storeChanged && orderedMatches.length > 0) {
+      await saveDayStore(dateStr, { matches: orderedMatches, autoCoupons });
+    }
 
     return res.status(200).json({
       ok: true,
       date: dateStr,
+      persistent: isPersistentConfigured(),
       scannedTotal: iddaaEvents.length + iddaaLiveEvents.length,
       liveScanned: iddaaLiveEvents.length,
-      liveSelected: selectedLive.length,
-      preSelected: selectedPre.length,
-      selectedCount: selectedLive.length + selectedPre.length,
-      liveMatches: selectedLive,
-      preMatches: selectedPre,
-      matches: [...selectedLive, ...selectedPre],
+      liveSelected: allLive.length,
+      preSelected: allPre.length,
+      selectedCount: orderedMatches.length,
+      liveMatches: allLive,
+      preMatches: allPre,
+      matches: orderedMatches,
       autoCoupons
     });
   } catch (err) {

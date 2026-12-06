@@ -244,8 +244,16 @@
       if (raw) storedList = JSON.parse(raw);
     } catch {}
 
+    // Sunucuda merkezi olarak kaydedilmiş dünün tüm tahminlerini de çek (telefon/PC fark etmez!)
+    let serverList = [];
+    try {
+      const sRes = await fetch(`/api/auto-picks?date=${YESTERDAY_STR}&readonly=1`);
+      const sJson = await sRes.json();
+      if (sJson.ok && Array.isArray(sJson.matches)) serverList = sJson.matches;
+    } catch {}
+
     const combined = [...staticList];
-    for (const sm of storedList) {
+    for (const sm of [...serverList, ...storedList]) {
       if (!combined.some(x => x.id === sm.id || (teamMatches(sm.home, x.aliasesHome || [x.home]) && teamMatches(sm.away, x.aliasesAway || [x.away])))) {
         combined.push(sm);
       }

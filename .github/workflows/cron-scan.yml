@@ -1,0 +1,16 @@
+name: 7/24 Otomatik Bulten ve Canli Tarama
+
+on:
+  schedule:
+    # Her 5 dakikada bir 7/24 calisir — sitede kimse acik olmasa bile canli ve mac oncesi tahminleri kaydeder
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gunun bultenini ve canli maclarini tara ve kaydet
+        run: |
+          curl -sS -m 25 "https://sitemm.vercel.app/api/auto-picks" | head -c 400
+          echo ""

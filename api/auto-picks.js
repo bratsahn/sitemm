@@ -73,7 +73,13 @@ function teamMatchFuzzy(a, b) {
   return ta.some(wa => tb.some(wb => wa === wb || (wa.length >= 4 && wb.includes(wa)) || (wb.length >= 4 && wa.includes(wb))));
 }
 
+let standingsCache = { ts: 0, map: null };
+
 async function fetchStandingsMap() {
+  // 6 saat önbellek — puan durumu her dakika değişmez, 11 ESPN isteğini tekrar tekrar atmaz
+  if (standingsCache.map && Date.now() - standingsCache.ts < 6 * 3600 * 1000) {
+    return standingsCache.map;
+  }
   const map = {};
   await Promise.all(STANDINGS_SLUGS.map(async (slug) => {
     try {
@@ -105,6 +111,7 @@ async function fetchStandingsMap() {
       });
     } catch {}
   }));
+  if (Object.keys(map).length > 0) standingsCache = { ts: Date.now(), map };
   return map;
 }
 
@@ -361,7 +368,7 @@ module.exports = async function handler(req, res) {
   try {
     const dateStr = (req.query && req.query.date) || getIstanbulDateStr();
     const readonly = req.query && req.query.readonly === '1';
-    res.setHeader('Cache-Control', readonly ? 's-maxage=300, stale-while-revalidate=600' : 's-maxage=25, stale-while-revalidate=30');
+    res.setHeader('Cache-Control', readonly ? 's-maxage=300, stale-while-revalidate=600' : 's-maxage=120, stale-while-revalidate=120');
     res.setHeader('Access-Control-Allow-Origin', '*');
 
     // Geçmiş gün ("Dün raporu") için sadece depodan oku, yeni tarama yapma

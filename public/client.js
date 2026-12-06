@@ -993,6 +993,80 @@
     return '';
   }
 
+  function shortSurname(fullName) {
+    const parts = String(fullName || '').trim().split(/\s+/);
+    if (parts.length <= 1) return parts[0] || '';
+    // "L. Messi" veya "V. Junior" gibi formatlarda soyadı al
+    const last = parts[parts.length - 1];
+    return last.length <= 12 ? last : last.slice(0, 11) + '.';
+  }
+
+  function splitIntoFormationRows(side) {
+    const starters = Array.isArray(side?.starters) ? side.starters : [];
+    if (starters.length === 0) return [];
+
+    // Kaleciyi başa al
+    const gkIdx = starters.findIndex(p => p.pos === 'KL');
+    const ordered = [...starters];
+    if (gkIdx > 0) {
+      const [gk] = ordered.splice(gkIdx, 1);
+      ordered.unshift(gk);
+    }
+
+    const nums = String(side?.formation || '')
+      .split('-')
+      .map(n => Number(n.trim()))
+      .filter(n => Number.isFinite(n) && n > 0);
+
+    const sum = nums.reduce((a, b) => a + b, 0);
+    if (nums.length >= 2 && sum === ordered.length - 1) {
+      const rows = [[ordered[0]]];
+      let cursor = 1;
+      for (const count of nums) {
+        rows.push(ordered.slice(cursor, cursor + count));
+        cursor += count;
+      }
+      return rows;
+    }
+
+    // Diziliş yoksa mevkiye göre grupla (KL -> DF -> OS -> FV)
+    const gk = ordered.slice(0, 1);
+    const rest = ordered.slice(1);
+    const defs = rest.filter(p => p.pos === 'DF');
+    const mids = rest.filter(p => p.pos === 'OS');
+    const fwds = rest.filter(p => p.pos === 'FV');
+    const other = rest.filter(p => p.pos !== 'DF' && p.pos !== 'OS' && p.pos !== 'FV');
+    const rows = [gk];
+    if (defs.length) rows.push(defs);
+    if (mids.length || other.length) rows.push([...mids, ...other]);
+    if (fwds.length) rows.push(fwds);
+    return rows.filter(r => r.length > 0);
+  }
+
+  function renderPitchHalf(side, isAway) {
+    let rows = splitIntoFormationRows(side);
+    if (isAway) rows = [...rows].reverse();
+    return `
+      <div class="pitch-half ${isAway ? 'is-away' : 'is-home'}">
+        ${rows.map(row => `
+          <div class="pitch-row">
+            ${row.map(p => `
+              <div class="pitch-player" title="${p.name} (#${p.jersey || '-'})">
+                <span class="pitch-badge ${isAway ? 'is-away' : 'is-home'} mono">
+                  ${p.jersey || '·'}
+                  ${p.subbedOut ? '<i class="pitch-sub-dot" title="Oyundan çıktı"></i>' : ''}
+                </span>
+                <span class="pitch-name">${shortSurname(p.name)}</span>
+              </div>
+            `).join('')}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  let lineupViewMode = 'pitch'; // 'pitch' | 'list'
+
   function renderLineupsSection(lineups) {
     const box = document.getElementById('statsLineupsBox');
     if (!box) return;
@@ -1001,6 +1075,9 @@
       box.innerHTML = '';
       return;
     }
+
+    const home = lineups.home || {};
+    const away = lineups.away || {};
 
     const renderTeamCol = (side) => {
       const startersHtml = (side.starters || []).map(p => {
@@ -1040,14 +1117,54 @@
       `;
     };
 
-    box.classList.remove('hidden');
-    box.innerHTML = `
-      <div class="events-title">İlk 11 ve dizilişler</div>
-      <div class="lu-grid">
-        ${renderTeamCol(lineups.home || {})}
-        ${renderTeamCol(lineups.away || {})}
+    const pitchHtml = `
+      <div class="pitch-legend">
+        <span class="pitch-leg-team"><span class="pitch-dot is-home"></span>${home.team || 'Ev sahibi'} ${home.formation ? `<strong class="mono">${home.formation}</strong>` : ''}</span>
+        <span class="pitch-leg-team away">${away.formation ? `<strong class="mono">${away.formation}</strong>` : ''} ${away.team || 'Deplasman'}<span class="pitch-dot is-away"></span></span>
+      </div>
+      <div class="pitch-board">
+        <svg class="pitch-svg" viewBox="0 0 360 540" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="8" y="8" width="344" height="524" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+          <line x1="8" y1="270" x2="352" y2="270" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+          <circle cx="180" cy="270" r="42" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+          <circle cx="180" cy="270" r="2.5" fill="rgba(255,255,255,0.35)"/>
+          <rect x="84" y="8" width="192" height="72" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+          <rect x="132" y="8" width="96" height="26" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+          <rect x="84" y="460" width="192" height="72" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+          <rect x="132" y="506" width="96" height="26" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+        </svg>
+        <div class="pitch-players-layer">
+          ${renderPitchHalf(home, false)}
+          ${renderPitchHalf(away, true)}
+        </div>
       </div>
     `;
+
+    const listHtml = `
+      <div class="lu-grid">
+        ${renderTeamCol(home)}
+        ${renderTeamCol(away)}
+      </div>
+    `;
+
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="lu-head-bar">
+        <span class="events-title" style="margin-bottom:0;">İlk 11 ve dizilişler</span>
+        <div class="lu-toggle">
+          <button type="button" class="lu-tbtn ${lineupViewMode === 'pitch' ? 'active' : ''}" data-lu-mode="pitch">Saha</button>
+          <button type="button" class="lu-tbtn ${lineupViewMode === 'list' ? 'active' : ''}" data-lu-mode="list">Liste</button>
+        </div>
+      </div>
+      ${lineupViewMode === 'pitch' ? pitchHtml : listHtml}
+    `;
+
+    box.querySelectorAll('[data-lu-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        lineupViewMode = btn.dataset.luMode;
+        renderLineupsSection(lineups);
+      });
+    });
   }
 
   function renderStatsModalBody(matchId, loading, errorMsg) {

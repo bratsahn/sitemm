@@ -68,13 +68,13 @@ async function fetchChannelRss(channelId, channelName) {
     if (!res.ok) return [];
     const xml = await res.text();
     const out = [];
-    const rx = /<entry>[\s\S]*?<yt:videoId>([^<]+)<\/yt:videoId>[\s\S]*?<title>([^<]+)<\/title>[\s\S]*?<published>([^<]+)<\/published>[\s\S]*?<\/entry>/g;
+    const rx = /<entry>[\s\S]*?<yt:videoId>([^<]+)<\/yt:videoId>[\s\S]*?<title>([^<]+)<\/title>[\s\S]*?<updated>([^<]+)<\/updated>[\s\S]*?<\/entry>/g;
     let m;
     const now = Date.now();
     while ((m = rx.exec(xml)) !== null) {
-      const pubMs = Date.parse(m[3]);
-      // Sadece son 24 saat içinde yayınlanmış/canlı yayınları al
-      if (Number.isFinite(pubMs) && now - pubMs > 36 * 3600 * 1000) continue;
+      const updMs = Date.parse(m[3]);
+      // Planlanan canlı yayınlar günler önceden oluşturulabildiği için son 14 gün updated penceresi kullan
+      if (Number.isFinite(updMs) && now - updMs > 14 * 24 * 3600 * 1000) continue;
       out.push({
         videoId: m[1].trim(),
         title: m[2].replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim(),

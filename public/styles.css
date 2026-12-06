@@ -202,6 +202,116 @@ html, body {
   color: var(--text);
 }
 
+/* Dünün Gün Raporu */
+.report-bar {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.report-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 10px 24px;
+}
+
+.report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.report-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.report-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.report-metrics {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.report-metric strong {
+  font-family: 'IBM Plex Mono', monospace;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.report-metric .pct-good { color: var(--accent); }
+.report-metric .pct-bad { color: var(--danger); }
+
+.report-details {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.report-row {
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctrl);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.report-row-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.report-row-teams {
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.report-row-pick {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.report-row-right {
+  text-align: right;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@media (max-width: 640px) {
+  .report-inner { padding: 10px 16px; }
+  .report-metrics { gap: 8px; font-size: 11.5px; }
+  .report-details { grid-template-columns: 1fr; }
+}
+
 /* Ana Yerleşim */
 .layout {
   max-width: 1360px;

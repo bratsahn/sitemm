@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#111110" />
-  <title>İddaa Bülten — 5 Aralık 2026</title>
+  <title>İddaa Bülten — Canlı Takip</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -65,16 +65,30 @@
     </div>
   </section>
 
+  <!-- Dünün Gün Raporu (Otomatik Gerçek Sonuçlardan Hesaplanır) -->
+  <section id="yesterdayReport" class="report-bar hidden" aria-label="Dünün gün raporu">
+    <div class="report-inner">
+      <div class="report-head">
+        <div class="report-title-wrap">
+          <span class="report-title" id="reportDateTitle">Dün raporu</span>
+          <div class="report-metrics" id="reportMetrics">Hesaplanıyor...</div>
+        </div>
+        <button id="btnToggleReport" class="btn-link">Detay</button>
+      </div>
+      <div id="reportDetails" class="report-details hidden"></div>
+    </div>
+  </section>
+
   <main class="layout">
     <div class="content-col">
       <div class="filters-bar">
         <div class="league-tabs" id="leagueTabs">
-          <button class="tab active" data-league="all" id="tabAll">Tümü (40)</button>
-          <button class="tab tab-live" data-league="canli_test" id="tabLive">Canlı (2)</button>
-          <button class="tab" data-league="auto" id="tabAuto">Seçili Bülten (0)</button>
-          <button class="tab" data-league="dunya">Dünya Ligleri (11)</button>
+          <button class="tab active" data-league="all" id="tabAll">Tümü</button>
+          <button class="tab" data-league="auto" id="tabAuto">Seçili Bülten</button>
+          <button class="tab tab-live" data-league="canli_only" id="tabLive">Canlı (0)</button>
           <button class="tab" data-league="superlig">Süper Lig</button>
           <button class="tab" data-league="1lig">1. Lig</button>
+          <button class="tab" data-league="dunya">Dünya Ligleri</button>
           <button class="tab" data-league="pl">Premier Lig</button>
           <button class="tab" data-league="ligue1">Ligue 1</button>
           <button class="tab" data-league="seriea">Serie A</button>
@@ -177,6 +191,7 @@
     </div>
   </div>
 
+  <script src="data/archive.js"></script>
   <script src="data/matches.js"></script>
   <script src="data/comments.js"></script>
   <script src="evaluator.js"></script>

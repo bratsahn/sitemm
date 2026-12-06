@@ -4,15 +4,16 @@
   let PRESET_COUPONS = [...(window.PRESET_COUPONS || [])];
   const Evaluator = window.BetEvaluator;
 
-  const CURATED_DATE = '2026-12-05';
+  const CURATED_DATE = window.CURATED_DATE_STR || '2026-12-06';
 
-  function getTodayIstanbul() {
+  function getIstanbulDateOffset(daysOffset = 0) {
     const now = new Date();
-    const tr = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+    const tr = new Date(now.getTime() + (3 * 60 * 60 * 1000) + (daysOffset * 86400000));
     return tr.toISOString().slice(0, 10);
   }
 
-  const TODAY_STR = getTodayIstanbul();
+  const TODAY_STR = getIstanbulDateOffset(0);
+  const YESTERDAY_STR = getIstanbulDateOffset(-1);
   const IS_CURATED_DAY = TODAY_STR === CURATED_DATE;
 
   if (!IS_CURATED_DAY) {
@@ -171,6 +172,18 @@
 
   const oddsHistoryMap = loadOddsHistory();
 
+  const ALL_LIVE_MARKETS = [
+    ['MS_1', 'MS 1'],
+    ['MS_0', 'MS 0'],
+    ['MS_2', 'MS 2'],
+    ['OU_15_U', '1.5 Üst'],
+    ['OU_25_U', '2.5 Üst'],
+    ['OU_25_A', '2.5 Alt'],
+    ['OU_35_U', '3.5 Üst'],
+    ['KG_VAR', 'KG Var'],
+    ['KG_YOK', 'KG Yok']
+  ];
+
   function recordLiveOddsHistory(matchObj, liveObj) {
     if (!liveObj || liveObj.status !== 'inprogress' || !liveObj.liveOdds) return false;
     const minStr = liveObj.statusDesc === 'Devre Arası'
@@ -180,24 +193,160 @@
     const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
     let changed = false;
 
-    for (const p of (matchObj.picks || [])) {
-      const curOdd = liveObj.liveOdds[p.rule];
+    // Her maçın TÜM temel canlı oranlarını takip et (sadece seçili tahminleri değil)
+    for (const [rule] of ALL_LIVE_MARKETS) {
+      const curOdd = liveObj.liveOdds[rule];
       if (!curOdd) continue;
-      const key = `${matchObj.id}_${p.rule}`;
+      const key = `${matchObj.id}_${rule}`;
       if (!oddsHistoryMap[key]) oddsHistoryMap[key] = [];
       const arr = oddsHistoryMap[key];
       const last = arr[arr.length - 1];
-      const prevOdd = last ? last.odd : p.odd;
+      const pickMatch = (matchObj.picks || []).find(p => p.rule === rule);
+      const prevOdd = last ? last.odd : (pickMatch ? pickMatch.odd : curOdd);
 
-      // İlk okuma veya oran değiştiğinde kaydet (gereksiz tekrar yok)
       if (!last || Math.abs(last.odd - curOdd) >= 0.01) {
         const delta = Number((curOdd - prevOdd).toFixed(2));
         arr.push({ min: minStr, time: timeStr, score: scoreStr, odd: Number(curOdd), delta });
-        if (arr.length > 30) arr.shift();
+        if (arr.length > 25) arr.shift();
         changed = true;
       }
     }
     return changed;
+  }
+
+  function archiveTodayMatches() {
+    try {
+      const compact = MATCHES.map(m => ({
+        id: m.id,
+        home: m.home,
+        away: m.away,
+        league: m.league,
+        aliasesHome: m.aliasesHome,
+        aliasesAway: m.aliasesAway,
+        isLiveOnly: Boolean(m.isLiveOnly),
+        picks: m.picks
+      }));
+      localStorage.setItem(`iddaa_day_archive_${TODAY_STR}`, JSON.stringify(compact));
+    } catch {}
+  }
+
+  async function loadYesterdayReport() {
+    const barEl = document.getElementById('yesterdayReport');
+    const titleEl = document.getElementById('reportDateTitle');
+    const metricsEl = document.getElementById('reportMetrics');
+    const detailsEl = document.getElementById('reportDetails');
+    if (!barEl || !metricsEl) return;
+
+    const staticList = (window.STATIC_DAY_ARCHIVE && window.STATIC_DAY_ARCHIVE[YESTERDAY_STR]) || [];
+    let storedList = [];
+    try {
+      const raw = localStorage.getItem(`iddaa_day_archive_${YESTERDAY_STR}`);
+      if (raw) storedList = JSON.parse(raw);
+    } catch {}
+
+    const combined = [...staticList];
+    for (const sm of storedList) {
+      if (!combined.some(x => x.id === sm.id || (teamMatches(sm.home, x.aliasesHome || [x.home]) && teamMatches(sm.away, x.aliasesAway || [x.away])))) {
+        combined.push(sm);
+      }
+    }
+
+    if (combined.length === 0) return;
+    barEl.classList.remove('hidden');
+
+    const yFormatted = new Date(YESTERDAY_STR + 'T12:00:00Z').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+    titleEl.textContent = `Dün raporu (${yFormatted})`;
+
+    try {
+      const res = await fetch(`/api/sofascore/scheduled?date=${YESTERDAY_STR}`);
+      const json = await res.json();
+      const events = (json.ok && Array.isArray(json.data?.events)) ? json.data.events : [];
+
+      let mainTotal = 0, mainWon = 0;
+      let allTotal = 0, allWon = 0;
+      let liveTotal = 0, liveWon = 0;
+      const rows = [];
+
+      for (const m of combined) {
+        const found = events.find(ev =>
+          teamMatches(ev.homeTeam?.name, m.aliasesHome || [m.home]) &&
+          teamMatches(ev.awayTeam?.name, m.aliasesAway || [m.away])
+        );
+        if (!found || found.status?.type !== 'finished') continue;
+
+        const liveObj = {
+          status: 'finished',
+          homeScore: found.homeScore?.current ?? 0,
+          awayScore: found.awayScore?.current ?? 0,
+          htHome: found.homeScore?.period1 ?? null,
+          htAway: found.awayScore?.period1 ?? null
+        };
+
+        const primary = (m.picks || []).find(p => p.primary) || (m.picks || [])[0];
+        let primaryEval = null;
+
+        for (const p of (m.picks || [])) {
+          const ev = Evaluator.evaluate(p.rule, liveObj);
+          if (ev.state !== 'WON' && ev.state !== 'LOST') continue;
+          const isWon = ev.state === 'WON';
+          allTotal++;
+          if (isWon) allWon++;
+
+          if (m.isLiveOnly || p.isLivePick) {
+            liveTotal++;
+            if (isWon) liveWon++;
+          }
+          if (primary && p.rule === primary.rule) {
+            mainTotal++;
+            if (isWon) mainWon++;
+            primaryEval = ev;
+          }
+        }
+
+        if (primary && primaryEval) {
+          rows.push({
+            teams: `${m.home} - ${m.away}`,
+            score: `${liveObj.homeScore}-${liveObj.awayScore}`,
+            pick: `${primary.label} (${Number(primary.odd).toFixed(2)})`,
+            state: primaryEval.state,
+            label: primaryEval.state === 'WON' ? 'Tuttu' : 'Yattı'
+          });
+        }
+      }
+
+      const pct = (w, t) => (t > 0 ? Math.round((w / t) * 100) : 0);
+      const pctCls = (w, t) => (t > 0 && (w / t) >= 0.5 ? 'pct-good' : 'pct-bad');
+
+      const parts = [];
+      if (mainTotal > 0) {
+        parts.push(`<span class="report-metric">Ana tahmin: <strong>${mainWon}/${mainTotal}</strong> <strong class="${pctCls(mainWon, mainTotal)}">(%${pct(mainWon, mainTotal)})</strong></span>`);
+      }
+      if (allTotal > 0) {
+        parts.push(`<span class="report-metric">Tüm bahisler: <strong>${allWon}/${allTotal}</strong> <strong class="${pctCls(allWon, allTotal)}">(%${pct(allWon, allTotal)})</strong></span>`);
+      }
+      if (liveTotal > 0) {
+        parts.push(`<span class="report-metric">Canlı tahmin: <strong>${liveWon}/${liveTotal}</strong> <strong class="${pctCls(liveWon, liveTotal)}">(%${pct(liveWon, liveTotal)})</strong></span>`);
+      }
+
+      metricsEl.innerHTML = parts.length > 0 ? parts.join('') : 'Sonuçlar eşleştiriliyor...';
+
+      if (detailsEl && rows.length > 0) {
+        detailsEl.innerHTML = rows.map(r => `
+          <div class="report-row">
+            <div class="report-row-left">
+              <span class="report-row-teams">${r.teams}</span>
+              <span class="report-row-pick">${r.pick}</span>
+            </div>
+            <div class="report-row-right">
+              <span class="mono">${r.score}</span>
+              <span class="status-text ${r.state === 'WON' ? 'status-won' : 'status-lost'}">${r.label}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    } catch {
+      metricsEl.textContent = 'Dün raporu şu an yüklenemedi.';
+    }
   }
 
   const lockedLivePicksMap = loadLockedLivePicks();
@@ -222,61 +371,53 @@
 
       let added = 0;
       let lockedChanged = false;
-      let livePickChanged = false;
       for (const am of json.matches) {
-        const existing = MATCHES.find(x =>
-          (teamMatches(am.home, x.aliasesHome) && teamMatches(am.away, x.aliasesAway)) ||
-          x.id === am.id
-        );
-        if (existing) {
-          // Mevcut bir maç canlıdaysa ve canlı tarayıcı mantıklı bir canlı tahmin yakaladıysa karta ekle!
-          if (am.leagueKey === 'canli_test' && Array.isArray(am.picks) && am.picks.length > 0) {
-            const bestLive = am.picks[0];
-            if (!existing.picks.some(p => p.rule === bestLive.rule)) {
-              const lockedPick = {
-                label: bestLive.label,
-                odd: bestLive.odd,
-                rule: bestLive.rule,
-                primary: false,
-                isLivePick: true
-              };
-              existing.picks.push(lockedPick);
-              if (!lockedLivePicksMap[existing.id]) lockedLivePicksMap[existing.id] = [];
-              lockedLivePicksMap[existing.id].push(lockedPick);
-              livePickChanged = true;
-              added++;
+        if (am.isLiveOnly) {
+          // Canlı tahminler ayrı bir kart olarak SADECE Canlı sekmesinde (ve Tümü'nde) görünür;
+          // Seçili Bülten'deki maç öncesi karta asla karışmaz!
+          const liveExists = MATCHES.some(x => x.isLiveOnly && (x.id === am.id || (teamMatches(am.home, x.aliasesHome) && teamMatches(am.away, x.aliasesAway))));
+          if (!liveExists) {
+            const lockedCopy = lockedAutoMap[am.id] || am;
+            if (!lockedAutoMap[am.id]) {
+              lockedAutoMap[am.id] = lockedCopy;
+              lockedChanged = true;
             }
+            MATCHES.unshift(lockedCopy);
+            if (lockedCopy.comment) COMMENTS[lockedCopy.id] = lockedCopy.comment;
+            added++;
           }
           continue;
         }
 
-        // Listede olmayan yeni seçkin maç -> ilk verildiği andaki oranla kilitleyip ekle
-        const lockedCopy = lockedAutoMap[am.id] || am;
-        if (!lockedAutoMap[am.id]) {
-          lockedAutoMap[am.id] = lockedCopy;
-          lockedChanged = true;
+        // Maç öncesi Seçili Bülten maçları
+        const preExists = MATCHES.some(x => !x.isLiveOnly && ((teamMatches(am.home, x.aliasesHome) && teamMatches(am.away, x.aliasesAway)) || x.id === am.id));
+        if (!preExists) {
+          const lockedCopy = lockedAutoMap[am.id] || am;
+          if (!lockedAutoMap[am.id]) {
+            lockedAutoMap[am.id] = lockedCopy;
+            lockedChanged = true;
+          }
+          MATCHES.push(lockedCopy);
+          if (lockedCopy.comment) COMMENTS[lockedCopy.id] = lockedCopy.comment;
+          added++;
         }
-        if (lockedCopy.leagueKey === 'canli_test') MATCHES.unshift(lockedCopy);
-        else MATCHES.push(lockedCopy);
-        if (lockedCopy.comment) COMMENTS[lockedCopy.id] = lockedCopy.comment;
-        added++;
       }
       if (lockedChanged) saveLockedAutoMatches(lockedAutoMap);
-      if (livePickChanged) saveLockedLivePicks(lockedLivePicksMap);
+      archiveTodayMatches();
 
       // Yeni güne geçildiğinde günün otomatik Banko / Yüksek Oran / Karışık kuponlarını yükle
       if (!IS_CURATED_DAY && Array.isArray(json.autoCoupons) && json.autoCoupons.length > 0 && PRESET_COUPONS.length === 0) {
         PRESET_COUPONS = json.autoCoupons;
       }
 
-      const autoCount = MATCHES.filter(m => m.isAutoBulletin || m.leagueKey === 'auto').length;
-      const liveCount = MATCHES.filter(m => m.leagueKey === 'canli_test' || m.picks.some(p => p.isLivePick)).length;
+      const preCount = MATCHES.filter(m => !m.isLiveOnly).length;
+      const liveOnlyCount = MATCHES.filter(m => m.isLiveOnly).length;
       const tabAll = document.getElementById('tabAll');
       const tabLive = document.getElementById('tabLive');
       const tabAuto = document.getElementById('tabAuto');
       if (tabAll) tabAll.textContent = `Tümü (${MATCHES.length})`;
-      if (tabLive) tabLive.textContent = `Canlı (${liveCount})`;
-      if (tabAuto) tabAuto.textContent = `Seçili Bülten (${autoCount})`;
+      if (tabLive) tabLive.textContent = `Canlı (${liveOnlyCount})`;
+      if (tabAuto) tabAuto.textContent = `Seçili Bülten (${preCount})`;
 
       const sub = document.getElementById('headerSubtitle');
       if (sub) {
@@ -437,9 +578,11 @@
 
     const ohBox = document.getElementById('statsOddsHistoryBox');
     if (ohBox) {
-      const pickGroups = (m.picks || []).map(p => {
-        const arr = oddsHistoryMap[`${m.id}_${p.rule}`] || [];
+      const marketEntries = ALL_LIVE_MARKETS.map(([rule, label]) => {
+        const arr = oddsHistoryMap[`${m.id}_${rule}`] || [];
         if (arr.length === 0) return null;
+        const pickObj = (m.picks || []).find(p => p.rule === rule);
+        const initText = pickObj ? `İlk oran: ${pickObj.odd.toFixed(2)}` : `İlk takip: ${arr[0].odd.toFixed(2)}`;
         const chips = arr.map(pt => {
           const arrow = pt.delta < 0 ? `<span class="oh-down">↓</span>` : pt.delta > 0 ? `<span class="oh-up">↑</span>` : '';
           return `<span class="oh-chip">${pt.min} (${pt.score}) <strong>${pt.odd.toFixed(2)}</strong>${arrow}</span>`;
@@ -447,17 +590,17 @@
         return `
           <div class="oh-pick-group">
             <div class="oh-pick-head">
-              <span>${p.label}</span>
-              <span class="oh-init">İlk oran: ${p.odd.toFixed(2)}</span>
+              <span>${label}${pickObj ? ' · Tahmin' : ''}</span>
+              <span class="oh-init">${initText}</span>
             </div>
             <div class="oh-list">${chips}</div>
           </div>
         `;
       }).filter(Boolean);
 
-      if (pickGroups.length > 0) {
+      if (marketEntries.length > 0) {
         ohBox.classList.remove('hidden');
-        ohBox.innerHTML = `<div class="events-title">Canlı oran geçmişi</div>` + pickGroups.join('');
+        ohBox.innerHTML = `<div class="events-title">Canlı oran geçmişi</div>` + marketEntries.join('');
       } else {
         ohBox.classList.add('hidden');
         ohBox.innerHTML = '';
@@ -644,9 +787,16 @@
       : '—';
     document.getElementById('kpiMatched').textContent = `${state.matchedCount} / ${MATCHES.length}`;
     const tabLive = document.getElementById('tabLive');
+    const tabAuto = document.getElementById('tabAuto');
+    const tabAll = document.getElementById('tabAll');
+    if (tabAll) tabAll.textContent = `Tümü (${MATCHES.length})`;
     if (tabLive) {
-      const liveCount = MATCHES.filter(m => m.leagueKey === 'canli_test' || m.picks.some(p => p.isLivePick)).length;
-      tabLive.textContent = `Canlı (${liveCount})`;
+      const liveOnlyCount = MATCHES.filter(m => m.isLiveOnly).length;
+      tabLive.textContent = `Canlı (${liveOnlyCount})`;
+    }
+    if (tabAuto) {
+      const preCount = MATCHES.filter(m => !m.isLiveOnly).length;
+      tabAuto.textContent = `Seçili Bülten (${preCount})`;
     }
   }
 
@@ -698,12 +848,12 @@
 
     const filtered = MATCHES.filter(m => {
       const live = getEffectiveLive(m.id);
-      if (state.leagueFilter === 'canli_test') {
-        if (m.leagueKey !== 'canli_test' && !m.picks.some(p => p.isLivePick)) return false;
+      if (state.leagueFilter === 'canli_only') {
+        if (!m.isLiveOnly) return false;
       } else if (state.leagueFilter === 'auto') {
-        if (!m.isAutoBulletin && m.leagueKey !== 'auto') return false;
-      } else if (state.leagueFilter !== 'all' && m.leagueKey !== state.leagueFilter) {
-        return false;
+        if (m.isLiveOnly) return false;
+      } else if (state.leagueFilter !== 'all') {
+        if (m.isLiveOnly || m.leagueKey !== state.leagueFilter) return false;
       }
       const leagueName = LEAGUE_TR[m.leagueKey] || m.league;
       if (q) {
@@ -1054,8 +1204,18 @@
   document.getElementById('btnCloseCoupon')?.addEventListener('click', closeCouponDrawer);
   couponBackdrop?.addEventListener('click', closeCouponDrawer);
 
-  // Başlat — Sürekli canlı+bülten tarama (60 sn) + Canlı skor senkronizasyonu (8 sn)
+  document.getElementById('btnToggleReport')?.addEventListener('click', () => {
+    const det = document.getElementById('reportDetails');
+    const btn = document.getElementById('btnToggleReport');
+    if (!det || !btn) return;
+    const isHidden = det.classList.toggle('hidden');
+    btn.textContent = isHidden ? 'Detay' : 'Gizle';
+  });
+
+  // Başlat — Dün raporu + Sürekli canlı+bülten tarama (60 sn) + Canlı skor senkronizasyonu (8 sn)
   renderAll();
+  archiveTodayMatches();
+  loadYesterdayReport();
   syncAutoPicks();
   syncLiveScores();
   setInterval(syncLiveScores, 8000);

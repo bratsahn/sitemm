@@ -1,15 +1,16 @@
 // Gerçek Web Push (iOS Safari PWA / APNs & Android Chrome / FCM) Abonelik ve Test API'si
-const webpush = require('web-push');
 const { getJsonKey, setJsonKey } = require('../lib/store');
 
 const SUBS_KEY = 'iddaa_push_subs_v1';
 
-function configureVapid() {
+async function getWebPush() {
   const pub = (process.env.VAPID_PUBLIC_KEY || '').trim();
   const priv = (process.env.VAPID_PRIVATE_KEY || '').trim();
   if (!pub || !priv) return null;
-  webpush.setVapidDetails('mailto:admin@aitahminci.com', pub, priv);
-  return { pub, priv };
+  const mod = await import('web-push');
+  const wp = mod.default || mod;
+  wp.setVapidDetails('mailto:admin@aitahminci.com', pub, priv);
+  return { wp, pub, priv };
 }
 
 module.exports = async function handler(req, res) {
@@ -19,7 +20,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  const vapid = configureVapid();
+  const vapid = await getWebPush();
 
   if (req.method === 'GET') {
     return res.status(200).json({
@@ -47,7 +48,7 @@ module.exports = async function handler(req, res) {
       if (!entry || !entry.subscription) {
         return res.status(200).json({ ok: false, error: 'Bu cihazda push aboneliği henüz oluşmadı' });
       }
-      await webpush.sendNotification(
+      await vapid.wp.sendNotification(
         entry.subscription,
         JSON.stringify({
           title: 'Sunucu Push Testi Başarılı',

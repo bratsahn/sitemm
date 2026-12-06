@@ -1,5 +1,4 @@
 // Sunucu Taraflı 7/24 Web Push Motoru — Uygulama Kapalıyken / Ekran Kilitliyken iPhone (APNs) & Android (FCM) Bildirimi Gönderir
-const webpush = require('web-push');
 const { getJsonKey, setJsonKey } = require('../lib/store');
 const { fetchMackolik, fetchFlashscoreFeed, fetchFlashscoreMatchStats } = require('../lib/providers');
 
@@ -56,6 +55,8 @@ module.exports = async function handler(req, res) {
   if (!pub || !priv) {
     return res.status(200).json({ ok: false, error: 'VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY eksik' });
   }
+  const wpMod = await import('web-push');
+  const webpush = wpMod.default || wpMod;
   webpush.setVapidDetails('mailto:admin@aitahminci.com', pub, priv);
 
   try {

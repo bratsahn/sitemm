@@ -985,7 +985,7 @@
     const minStr = live.status === 'inprogress'
       ? `CANLI · ${live.statusDesc === 'Devre Arası' ? 'Devre Arası' : (live.minute ? live.minute + "'" : 'Oynanıyor')}`
       : live.status === 'finished' ? 'MAÇ SONU' : `${m.time} (Başlamadı)`;
-    document.getElementById('statsModalSub').textContent = `${leagueName} · ${minStr} · Otomatik 10 sn`;
+    document.getElementById('statsModalSub').textContent = `${leagueName} · ${minStr} · Otomatik 5 sn`;
 
     const hScore = live.status === 'notstarted' ? '—' : (live.homeScore ?? 0);
     const aScore = live.status === 'notstarted' ? '—' : (live.awayScore ?? 0);
@@ -2065,7 +2065,7 @@
     btn.textContent = isHidden ? 'Detay' : 'Gizle';
   });
 
-  // Başlat — Dün raporu + Sürekli canlı+bülten tarama (2 dk) + Canlı skor & bildirim takibi (10 sn; favori maç varsa arka planda 20 sn)
+  // Başlat — Dün raporu + Sürekli canlı+bülten tarama (2 dk) + Canlı skor & bildirim takibi (5 sn; favori maç varsa arka planda 10 sn)
   renderAll();
   archiveTodayMatches();
   loadYesterdayReport();
@@ -2081,7 +2081,7 @@
       bgTick++;
       if (bgTick % 2 === 0) syncLiveScores();
     }
-  }, 10000);
+  }, 5000);
   setInterval(() => { if (!document.hidden) syncAutoPicks(); }, 120000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) syncLiveScores();

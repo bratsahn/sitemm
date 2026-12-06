@@ -995,6 +995,7 @@
       if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
     });
     document.getElementById('statsModal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
     if (state.statsCache[matchId]) {
       renderStatsModalBody(matchId, false, null);
     } else {
@@ -1009,6 +1010,7 @@
 
   function closeStatsModal() {
     document.getElementById('statsModal').classList.add('hidden');
+    document.body.style.overflow = '';
     // Açık YouTube iframe varsa sesi kesmek için kutuyu temizle
     const sb = document.getElementById('statsStreamBox');
     if (sb) { sb.classList.add('hidden'); sb.innerHTML = ''; }
@@ -1534,10 +1536,12 @@
   function openCouponDrawer() {
     couponDrawer?.classList.add('open');
     couponBackdrop?.classList.add('open');
+    document.body.style.overflow = 'hidden';
   }
   function closeCouponDrawer() {
     couponDrawer?.classList.remove('open');
     couponBackdrop?.classList.remove('open');
+    document.body.style.overflow = '';
   }
   document.getElementById('btnOpenCoupon')?.addEventListener('click', openCouponDrawer);
   document.getElementById('btnCloseCoupon')?.addEventListener('click', closeCouponDrawer);

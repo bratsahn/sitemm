@@ -1,0 +1,9 @@
+{
+  "name": "İddaa Bülten — Canlı Takip",
+  "short_name": "İddaa Bülten",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111110",
+  "theme_color": "#111110",
+  "lang": "tr"
+}

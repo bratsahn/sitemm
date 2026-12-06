@@ -884,10 +884,85 @@
     }
   }
 
+  const liveStreamCache = {};
+
+  function renderLiveStreamBox(matchId, expanded = false) {
+    const box = document.getElementById('statsStreamBox');
+    if (!box) return;
+    const live = getEffectiveLive(matchId);
+    const data = liveStreamCache[matchId];
+    if (!data || !data.ok || live.status !== 'inprogress') {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+
+    box.classList.remove('hidden');
+    if (expanded) {
+      box.innerHTML = `
+        <div class="stream-bar">
+          <div class="stream-info">
+            <span class="live-dot"></span>
+            <span class="stream-channel">${data.channel}${data.verified ? ' · Resmi' : ''}</span>
+          </div>
+          <div class="stream-actions">
+            <a href="${data.watchUrl}" target="_blank" rel="noopener noreferrer" class="intl-link">YouTube'da aç &rarr;</a>
+            <button type="button" class="btn-link" id="btnCloseStream">Yayını kapat</button>
+          </div>
+        </div>
+        <div class="stream-embed-wrap">
+          <iframe
+            src="${data.embedUrl}"
+            title="${data.title}"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowfullscreen>
+          </iframe>
+        </div>
+      `;
+      document.getElementById('btnCloseStream')?.addEventListener('click', () => {
+        renderLiveStreamBox(matchId, false);
+      });
+    } else {
+      box.innerHTML = `
+        <div class="stream-bar">
+          <div class="stream-info">
+            <span class="live-dot"></span>
+            <span class="stream-channel">YouTube canlı yayın · ${data.channel}</span>
+          </div>
+          <button type="button" class="btn btn-primary stream-play-btn" id="btnPlayStream">Maçı izle</button>
+        </div>
+      `;
+      document.getElementById('btnPlayStream')?.addEventListener('click', () => {
+        renderLiveStreamBox(matchId, true);
+      });
+    }
+  }
+
+  async function fetchLiveStream(matchId) {
+    const m = MATCHES.find(x => x.id === matchId) || onDemandMatches.get(matchId);
+    const live = getEffectiveLive(matchId);
+    if (!m || live.status !== 'inprogress') return;
+    if (liveStreamCache[matchId] !== undefined) {
+      renderLiveStreamBox(matchId, false);
+      return;
+    }
+    try {
+      const leagueName = LEAGUE_TR[m.leagueKey] || m.league || '';
+      const url = `/api/live-stream?home=${encodeURIComponent(m.home)}&away=${encodeURIComponent(m.away)}&league=${encodeURIComponent(leagueName)}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      liveStreamCache[matchId] = json;
+      if (state.viewingStatsMatchId === matchId) {
+        renderLiveStreamBox(matchId, false);
+      }
+    } catch {}
+  }
+
   function openStatsModal(matchId) {
     state.viewingStatsMatchId = matchId;
     // Önceki maçtan kalan tüm dinamik kutuları anında temizle
-    ['statsEventsBox', 'statsOddsHistoryBox', 'statsIntlOddsBox'].forEach(id => {
+    ['statsStreamBox', 'statsEventsBox', 'statsOddsHistoryBox', 'statsIntlOddsBox'].forEach(id => {
       const el = document.getElementById(id);
       if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
     });
@@ -898,12 +973,17 @@
       renderStatsModalBody(matchId, true, null);
     }
     renderIntlOddsBox(matchId);
+    renderLiveStreamBox(matchId, false);
     fetchMatchStats(matchId, false);
     fetchIntlOdds(matchId);
+    fetchLiveStream(matchId);
   }
 
   function closeStatsModal() {
     document.getElementById('statsModal').classList.add('hidden');
+    // Açık YouTube iframe varsa sesi kesmek için kutuyu temizle
+    const sb = document.getElementById('statsStreamBox');
+    if (sb) { sb.classList.add('hidden'); sb.innerHTML = ''; }
     state.viewingStatsMatchId = null;
   }
 

@@ -1208,15 +1208,23 @@
         modalPicksEl.innerHTML = m.picks.map(p => {
           const ev = Evaluator.evaluate(p.rule, live);
           const statusLabel = ev.label === 'TUTTU' ? 'Tuttu' : ev.label === 'YATTI' ? 'Yattı' : ev.label;
-          const canAdd = Number(p.odd) > 1.01;
+          const curLiveOdd = (live.status === 'inprogress' && live.liveOdds && live.liveOdds[p.rule])
+            ? Number(live.liveOdds[p.rule])
+            : null;
+          const effectiveOdd = curLiveOdd || Number(p.odd) || 0;
+          const canAdd = effectiveOdd > 1.01;
+          const liveOddHtml = curLiveOdd
+            ? `<span class="live-odd-mini" title="Anlık canlı oran">Canlı ${curLiveOdd.toFixed(2)}</span>`
+            : '';
           return `
-            <div class="pick-row ${p.primary ? 'is-primary' : ''}" ${canAdd ? `data-add-match="${m.id}" data-add-label="${p.label}" data-add-odd="${p.odd}" data-add-rule="${p.rule}" title="Kuponuma ekle"` : ''}>
+            <div class="pick-row ${p.primary ? 'is-primary' : ''}" ${canAdd ? `data-add-match="${m.id}" data-add-label="${p.label}" data-add-odd="${effectiveOdd}" data-add-rule="${p.rule}" title="Kuponuma ekle"` : ''}>
               <div class="pick-left">
                 ${p.primary ? '<span class="pick-tag">Ana</span>' : ''}
                 <span class="pick-label">${p.label}</span>
               </div>
               <div class="pick-right">
                 ${Number(p.odd) > 0 ? `<span class="odd-val">${Number(p.odd).toFixed(2)}</span>` : `<span class="odd-val" style="color:var(--text-3)">Askıda</span>`}
+                ${liveOddHtml}
                 <span class="status-text ${statusClass(ev.state)}">${statusLabel}</span>
               </div>
             </div>
@@ -1689,7 +1697,13 @@
   }
 
   function addToCustomCoupon(matchId, label, odd, rule) {
-    if (!odd || Number(odd) <= 1.01) return;
+    // Maç canlı oynanıyorsa ve bu tercihin anlık canlı oranı açıksa kupona canlı oranla ekle
+    const live = getEffectiveLive(matchId);
+    const liveOdd = (live && live.status === 'inprogress' && live.liveOdds && live.liveOdds[rule] && Number(live.liveOdds[rule]) > 1.01)
+      ? Number(live.liveOdds[rule])
+      : null;
+    const finalOdd = liveOdd || Number(odd) || 0;
+    if (finalOdd <= 1.01) return;
     // Tüm bültenden aranan bir maçsa kuponda takımların görünmesi için MATCHES'e kaydet
     if (!MATCHES.some(x => x.id === matchId)) {
       const od = onDemandMatches.get(matchId);
@@ -1702,12 +1716,12 @@
       }
     }
     state.customLegs = state.customLegs.filter(l => l.matchId !== matchId);
-    state.customLegs.push({ matchId, label, odd: Number(odd), rule });
+    state.customLegs.push({ matchId, label, odd: finalOdd, rule });
     saveCustomLegs();
     state.activeCoupon = 'custom';
     renderCoupon();
     const m = MATCHES.find(x => x.id === matchId) || onDemandMatches.get(matchId);
-    if (m) showToast('Kuponuma eklendi', `${m.home} - ${m.away} · ${label} (${Number(odd).toFixed(2)})`);
+    if (m) showToast('Kuponuma eklendi', `${m.home} - ${m.away} · ${label} (${finalOdd.toFixed(2)}${liveOdd ? ' · Canlı' : ''})`);
   }
 
   // ==================== KUPON YORUMLATMA PENCERESİ ====================

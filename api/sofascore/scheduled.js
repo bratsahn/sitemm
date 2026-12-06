@@ -7,7 +7,7 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ ok: false, error: 'Geçersiz tarih formatı' });
     }
 
-    res.setHeader('Cache-Control', 's-maxage=8, stale-while-revalidate=15');
+    res.setHeader('Cache-Control', 's-maxage=4, stale-while-revalidate=8');
     res.setHeader('Access-Control-Allow-Origin', '*');
 
     const [mackolik, espn, iddaaLive, flashscore] = await Promise.all([

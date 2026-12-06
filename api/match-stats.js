@@ -8,7 +8,7 @@ module.exports = async function handler(req, res) {
     const espnId = req.query && req.query.espnId;
     const espnLeague = req.query && req.query.espnLeague;
 
-    res.setHeader('Cache-Control', 's-maxage=8, stale-while-revalidate=15');
+    res.setHeader('Cache-Control', 's-maxage=4, stale-while-revalidate=8');
     res.setHeader('Access-Control-Allow-Origin', '*');
 
     // 1. Öncelik: Flashscore Canlı İstatistik (Dünyadaki TÜM ligler + xG + Büyük Şans + Gol/Asist/Kart)

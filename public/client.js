@@ -768,28 +768,34 @@
   function renderIntlOddsBox(matchId) {
     const box = document.getElementById('statsIntlOddsBox');
     if (!box) return;
+    const m = MATCHES.find(x => x.id === matchId) || onDemandMatches.get(matchId);
     const data = intlOddsCache[matchId];
-    if (!data || (!data.bookmakers?.length && !data.nesine)) {
+
+    const iddaaMs = m?.odds?.ms || null;
+    const hasIddaa = iddaaMs && (iddaaMs['1'] || iddaaMs['0'] || iddaaMs['2']);
+    const hasNesine = Boolean(data?.nesine && (data.nesine.o1 || data.nesine.o0 || data.nesine.o2));
+
+    if (!hasIddaa && !hasNesine) {
       box.classList.add('hidden');
       box.innerHTML = '';
       return;
     }
 
     const rows = [];
-    for (const bk of (data.bookmakers || [])) {
+    if (hasIddaa) {
       rows.push(`
-        <div class="intl-row">
-          <span class="intl-book">${bk.name}</span>
-          <span class="intl-odd mono">${bk.o1 ? bk.o1.toFixed(2) : '—'}</span>
-          <span class="intl-odd mono">${bk.o0 ? bk.o0.toFixed(2) : '—'}</span>
-          <span class="intl-odd mono">${bk.o2 ? bk.o2.toFixed(2) : '—'}</span>
+        <div class="intl-row is-tr">
+          <span class="intl-book">İddaa</span>
+          <span class="intl-odd mono">${iddaaMs['1'] ? Number(iddaaMs['1']).toFixed(2) : '—'}</span>
+          <span class="intl-odd mono">${iddaaMs['0'] ? Number(iddaaMs['0']).toFixed(2) : '—'}</span>
+          <span class="intl-odd mono">${iddaaMs['2'] ? Number(iddaaMs['2']).toFixed(2) : '—'}</span>
         </div>
       `);
     }
-    if (data.nesine) {
+    if (hasNesine) {
       rows.push(`
-        <div class="intl-row is-tr">
-          <span class="intl-book">Nesine (TR)</span>
+        <div class="intl-row">
+          <span class="intl-book">Nesine</span>
           <span class="intl-odd mono">${data.nesine.o1 ? data.nesine.o1.toFixed(2) : '—'}</span>
           <span class="intl-odd mono">${data.nesine.o0 ? data.nesine.o0.toFixed(2) : '—'}</span>
           <span class="intl-odd mono">${data.nesine.o2 ? data.nesine.o2.toFixed(2) : '—'}</span>
@@ -797,19 +803,14 @@
       `);
     }
 
-    const sourceLink = data.oddsAmUrl
-      ? `<a href="${data.oddsAmUrl}" target="_blank" rel="noopener noreferrer" class="intl-link">odds.am &rarr;</a>`
-      : '';
-
     box.classList.remove('hidden');
     box.innerHTML = `
       <div class="intl-head">
-        <span class="events-title" style="margin-bottom:0;">Yurt dışı ve bülten oranları</span>
-        ${sourceLink}
+        <span class="events-title" style="margin-bottom:0;">Bülten oranları</span>
       </div>
       <div class="intl-table">
         <div class="intl-row is-header">
-          <span>Büro</span>
+          <span>Kaynak</span>
           <span>MS 1</span>
           <span>MS 0</span>
           <span>MS 2</span>

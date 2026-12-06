@@ -306,6 +306,87 @@ html, body {
   gap: 2px;
 }
 
+/* Tüm Bültenden Anlık Arama Sonuçları */
+.global-search-box {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.gs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gs-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-ctrl);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.gs-item:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.gs-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gs-teams {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gs-meta {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.gs-right {
+  flex-shrink: 0;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.gs-pick {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
 @media (max-width: 640px) {
   .report-inner { padding: 10px 16px; }
   .report-metrics { gap: 8px; font-size: 11.5px; }

@@ -97,7 +97,7 @@
         </div>
 
         <div class="status-filters">
-          <input type="text" id="searchInput" class="search-input" placeholder="Takım ara" />
+          <input type="text" id="searchInput" class="search-input" placeholder="Tüm bültende maç veya takım ara" />
           <select id="statusFilter" class="select-input">
             <option value="all">Tüm durumlar</option>
             <option value="live">Sadece canlı</option>
@@ -108,6 +108,7 @@
         </div>
       </div>
 
+      <div id="globalSearchBox" class="global-search-box hidden"></div>
       <div id="matchesContainer" class="matches-list"></div>
     </div>
 
@@ -182,6 +183,7 @@
       </div>
       <div class="modal-body">
         <div id="statsScoreBanner" class="stats-score-banner"></div>
+        <div id="statsModalPicks" class="picks-grid hidden"></div>
         <div id="statsEventsBox" class="events-box hidden"></div>
         <div id="statsOddsHistoryBox" class="odds-history-box hidden"></div>
         <div id="statsCommentBox" class="comment-box"></div>

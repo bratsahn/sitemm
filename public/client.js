@@ -502,8 +502,95 @@
     return Number.isFinite(n) ? n : 0;
   }
 
+  const onDemandMatches = new Map(); // id -> match object from global search
+  let searchTimer = null;
+
+  async function runGlobalBulletinSearch(rawQuery) {
+    const box = document.getElementById('globalSearchBox');
+    if (!box) return;
+    const q = rawQuery.trim();
+    if (q.length < 3) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+
+    box.classList.remove('hidden');
+    box.innerHTML = `<div class="gs-header"><span>Tüm bültende aranıyor...</span></div>`;
+
+    try {
+      const res = await fetch(`/api/search-bulletin?q=${encodeURIComponent(q)}&date=${TODAY_STR}`);
+      const json = await res.json();
+      const results = (json.ok && Array.isArray(json.results)) ? json.results : [];
+
+      if (results.length === 0) {
+        box.innerHTML = `<div class="gs-header"><span>Tüm bültende "${q}" için maç bulunamadı.</span></div>`;
+        return;
+      }
+
+      for (const r of results) {
+        onDemandMatches.set(r.id, {
+          id: r.id,
+          home: r.home,
+          away: r.away,
+          league: r.league,
+          leagueKey: 'dunya',
+          time: r.time,
+          standings: r.standings,
+          injuries: r.comment,
+          comment: r.comment,
+          picks: r.picks || [],
+          odds: r.odds || {}
+        });
+        state.liveData[r.id] = {
+          apiId: r.apiId,
+          matchSlug: r.matchSlug,
+          espnId: r.espnId,
+          espnLeague: r.espnLeague,
+          source: 'mackolik',
+          status: r.status,
+          statusDesc: r.statusDesc,
+          minute: r.minute,
+          homeScore: r.homeScore,
+          awayScore: r.awayScore,
+          htHome: r.htHome,
+          htAway: r.htAway
+        };
+      }
+
+      box.innerHTML = `
+        <div class="gs-header">
+          <span>Tüm bültenden anlık analiz (${results.length} maç)</span>
+          <span style="color:var(--text-3);font-weight:400;">Analiz için maça tıkla</span>
+        </div>
+        <div class="gs-list">
+          ${results.map(r => {
+            const p0 = (r.picks && r.picks[0]) ? `${r.picks[0].label} · ${Number(r.picks[0].odd).toFixed(2)}` : 'Analiz hazır';
+            const scoreStr = r.status === 'notstarted'
+              ? r.time
+              : `${r.homeScore ?? 0}-${r.awayScore ?? 0} (${r.status === 'finished' ? 'MS' : (r.minute ? r.minute + "'" : 'Canlı')})`;
+            return `
+              <div class="gs-item" data-open-ondemand="${r.id}">
+                <div class="gs-left">
+                  <span class="gs-teams">${r.home} - ${r.away}</span>
+                  <span class="gs-meta">${r.league} · ${scoreStr}</span>
+                </div>
+                <div class="gs-right">
+                  <span class="gs-pick">${p0}</span>
+                  <span class="gs-meta">Yorum ve istatistik &rarr;</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } catch {
+      box.innerHTML = `<div class="gs-header"><span>Bülten araması geçici olarak yanıt vermedi.</span></div>`;
+    }
+  }
+
   function renderStatsModalBody(matchId, loading, errorMsg) {
-    const m = MATCHES.find(x => x.id === matchId);
+    const m = MATCHES.find(x => x.id === matchId) || onDemandMatches.get(matchId);
     if (!m) return;
     const live = getEffectiveLive(matchId);
     const leagueName = LEAGUE_TR[m.leagueKey] || m.league;
@@ -529,11 +616,38 @@
       <div class="stats-team away">${m.away}</div>
     `;
 
-    const commentText = COMMENTS[m.id] || m.injuries;
+    const commentText = COMMENTS[m.id] || m.comment || m.injuries;
     document.getElementById('statsCommentBox').innerHTML = `
-      <strong>Maç Yorumu</strong>
+      <strong>Maç yorumu</strong>
       ${commentText}
     `;
+
+    // Modal içinde tahminleri de göster (özellikle tüm bültenden aranan maçlar için!)
+    const modalPicksEl = document.getElementById('statsModalPicks');
+    if (modalPicksEl) {
+      if (m.picks && m.picks.length > 0) {
+        modalPicksEl.classList.remove('hidden');
+        modalPicksEl.innerHTML = m.picks.map(p => {
+          const ev = Evaluator.evaluate(p.rule, live);
+          const statusLabel = ev.label === 'TUTTU' ? 'Tuttu' : ev.label === 'YATTI' ? 'Yattı' : ev.label;
+          return `
+            <div class="pick-row ${p.primary ? 'is-primary' : ''}">
+              <div class="pick-left">
+                ${p.primary ? '<span class="pick-tag">Ana</span>' : ''}
+                <span class="pick-label">${p.label}</span>
+              </div>
+              <div class="pick-right">
+                <span class="odd-val">${Number(p.odd).toFixed(2)}</span>
+                <span class="status-text ${statusClass(ev.state)}">${statusLabel}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        modalPicksEl.classList.add('hidden');
+        modalPicksEl.innerHTML = '';
+      }
+    }
 
     document.getElementById('statsInfoBox').innerHTML = `
       <div><strong>Puan Durumu:</strong> ${m.standings}</div>
@@ -1125,6 +1239,14 @@
   document.getElementById('searchInput').addEventListener('input', e => {
     state.search = e.target.value;
     renderMatches();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runGlobalBulletinSearch(state.search), 350);
+  });
+
+  document.getElementById('globalSearchBox')?.addEventListener('click', e => {
+    const item = e.target.closest('[data-open-ondemand]');
+    if (!item) return;
+    openStatsModal(Number(item.dataset.openOndemand));
   });
 
   document.getElementById('statusFilter').addEventListener('change', e => {

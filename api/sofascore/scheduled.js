@@ -57,6 +57,30 @@ module.exports = async function handler(req, res) {
           );
           if (fsMatch) {
             ev.fsId = fsMatch.fsId;
+            // Flashscore anlık skor & durum senkronizasyonu (Mackolik gecikmesini sıfırlar!)
+            const fsStatus = fsMatch.status === '2' ? 'inprogress' : fsMatch.status === '3' ? 'finished' : 'notstarted';
+            if (fsStatus === 'inprogress' && ev.status?.type === 'notstarted') {
+              ev.status = { type: 'inprogress', description: fsMatch.isHT ? 'Devre Arası' : 'Oynanıyor' };
+            } else if (fsStatus === 'finished' && ev.status?.type !== 'finished') {
+              ev.status = { type: 'finished', description: 'Maç Sonu' };
+            } else if (fsStatus === 'inprogress' && fsMatch.isHT) {
+              ev.status = { type: 'inprogress', description: 'Devre Arası' };
+            } else if (fsStatus === 'inprogress' && fsMatch.stage === '13' && ev.status?.description === 'Devre Arası') {
+              ev.status = { type: 'inprogress', description: 'Oynanıyor' };
+            }
+
+            if (fsStatus !== 'notstarted' && fsMatch.homeScore !== null && fsMatch.awayScore !== null) {
+              const mkH = ev.homeScore?.current ?? 0;
+              const mkA = ev.awayScore?.current ?? 0;
+              // Flashscore skoru daha öndeyse anında uygula (gol olduğu saniyede skora yansısın)
+              if (ev.homeScore?.current === null || (fsMatch.homeScore + fsMatch.awayScore) > (mkH + mkA)) {
+                ev.homeScore = { ...(ev.homeScore || {}), current: fsMatch.homeScore };
+                ev.awayScore = { ...(ev.awayScore || {}), current: fsMatch.awayScore };
+              }
+            }
+            if (!ev.liveMinute && fsMatch.minute) {
+              ev.liveMinute = fsMatch.minute;
+            }
           }
         }
         if (espnEvents.length > 0) {

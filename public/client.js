@@ -568,8 +568,35 @@
     }, 6000);
   }
 
+  // Kısa, temiz gol/olay bildirim sesi (Web Audio — kullanıcı ilk dokunduğunda kilidi açılır)
+  let audioCtx = null;
+  function playAlertChime(isGoal = false) {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const freqs = isGoal ? [880, 1174.66] : [659.25];
+      freqs.forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + idx * 0.13);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.13);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.13 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.13 + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.13);
+        osc.stop(now + idx * 0.13 + 0.24);
+      });
+    } catch {}
+  }
+
   function sendMatchNotification(title, body, isGoal = false) {
     showToast(title, body, isGoal);
+    playAlertChime(isGoal);
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     try {
       const opts = {
@@ -579,7 +606,9 @@
         silent: false
       };
       if (swRegistration && typeof swRegistration.showNotification === 'function') {
-        swRegistration.showNotification(title, opts).catch(() => {});
+        swRegistration.showNotification(title, opts).catch(() => {
+          try { new Notification(title, opts); } catch {}
+        });
       } else {
         new Notification(title, opts);
       }
@@ -702,9 +731,10 @@
         }
       }
 
-      // Golü atan bilgisi 10-25 sn geç düşebildiği için en fazla 2 kez tekrar kontrol et
-      if (!foundNewScorer && attempt < 2) {
-        setTimeout(() => pollGoalScorerForFavorite(m, live, attempt + 1), attempt === 0 ? 12000 : 18000);
+      // Golü atan bilgisi 8-30 sn geç düşebildiği için en fazla 3 kez tekrar kontrol et
+      if (!foundNewScorer && attempt < 3) {
+        const delays = [8000, 14000, 20000];
+        setTimeout(() => pollGoalScorerForFavorite(m, live, attempt + 1), delays[attempt] || 15000);
       }
     } catch {}
   }
@@ -732,10 +762,10 @@
       sendMatchNotification('Maç başladı', `${m.home} - ${m.away} karşılaşması başladı.`);
     }
 
-    // 2. Gol oldu!
-    if (curLive.status === 'inprogress' && (hNow > prev.homeScore || aNow > prev.awayScore)) {
+    // 2. Gol oldu! (Hem canlıda hem de 90+'da bitişle aynı anda düşen gollerde çalışır)
+    if (curLive.status !== 'notstarted' && (hNow > prev.homeScore || aNow > prev.awayScore)) {
       const scorerTeam = hNow > prev.homeScore ? m.home : m.away;
-      const minText = curLive.minute ? `${curLive.minute}'` : 'Canlı';
+      const minText = curLive.minute ? `${curLive.minute}'` : (curLive.status === 'finished' ? 'MS' : 'Canlı');
       sendMatchNotification(
         `GOL! ${scorerTeam}`,
         `${m.home} ${hNow}-${aNow} ${m.away} (${minText})`,
@@ -1133,13 +1163,31 @@
       const json = await res.json();
       if (json.ok && json.data) {
         state.statsCache[matchId] = json.data;
-        if (json.data.summary && state.liveData[matchId]) {
-          const s = json.data.summary;
-          if (s.cornersHome !== null) state.liveData[matchId].cornersHome = s.cornersHome;
-          if (s.cornersAway !== null) state.liveData[matchId].cornersAway = s.cornersAway;
-          if (s.cardsHome !== null) state.liveData[matchId].cardsHome = s.cardsHome;
-          if (s.cardsAway !== null) state.liveData[matchId].cardsAway = s.cardsAway;
-          renderAll();
+        if (state.liveData[matchId]) {
+          let updatedScore = false;
+          // Olaylarda skordan daha fazla gol varsa skoru anında eşitle (gol görünüp skorun geri kalmasını sıfırlar!)
+          if (Array.isArray(json.data.events) && json.data.events.length > 0) {
+            const evHomeGoals = json.data.events.filter(ev => ev.kind === 'goal' && ev.side === 'home').length;
+            const evAwayGoals = json.data.events.filter(ev => ev.kind === 'goal' && ev.side === 'away').length;
+            const curH = state.liveData[matchId].homeScore ?? 0;
+            const curA = state.liveData[matchId].awayScore ?? 0;
+            if (evHomeGoals > curH || evAwayGoals > curA) {
+              state.liveData[matchId].homeScore = Math.max(curH, evHomeGoals);
+              state.liveData[matchId].awayScore = Math.max(curA, evAwayGoals);
+              updatedScore = true;
+              const matchObj = MATCHES.find(x => x.id === matchId);
+              if (matchObj) checkFavoriteMatchEvents(matchObj, state.liveData[matchId]);
+            }
+          }
+          if (json.data.summary) {
+            const s = json.data.summary;
+            if (s.cornersHome !== null) state.liveData[matchId].cornersHome = s.cornersHome;
+            if (s.cornersAway !== null) state.liveData[matchId].cornersAway = s.cornersAway;
+            if (s.cardsHome !== null) state.liveData[matchId].cardsHome = s.cardsHome;
+            if (s.cardsAway !== null) state.liveData[matchId].cardsAway = s.cardsAway;
+            updatedScore = true;
+          }
+          if (updatedScore) renderAll();
         }
         if (state.viewingStatsMatchId === matchId) {
           renderStatsModalBody(matchId, false, null);
@@ -1473,11 +1521,37 @@
       return true;
     });
 
+    let favBannerHtml = '';
+    if (state.leagueFilter === 'favorites') {
+      const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      if (perm === 'granted') {
+        favBannerHtml = `
+          <div class="fav-status-bar">
+            <span class="fav-status-text"><span class="live-dot"></span>Bildirimler bu cihazda aktif</span>
+            <button type="button" class="btn-link" data-test-notif="1">Test bildirimi gönder</button>
+          </div>
+        `;
+      } else if (perm === 'denied') {
+        favBannerHtml = `
+          <div class="fav-status-bar">
+            <span class="fav-status-text">Tarayıcı bildirim izni engelli (site ayarlarından açılabilir) · Ekran içi uyarılar aktif</span>
+          </div>
+        `;
+      } else if (perm === 'default') {
+        favBannerHtml = `
+          <div class="fav-status-bar">
+            <span class="fav-status-text">Telefon bildirimleri henüz kapalı</span>
+            <button type="button" class="btn btn-primary stream-play-btn" data-enable-notif="1">Bildirimleri aç</button>
+          </div>
+        `;
+      }
+    }
+
     if (filtered.length === 0) {
       const emptyMsg = state.leagueFilter === 'favorites'
         ? 'Henüz favori maçın yok. Maç kartlarındaki ☆ yıldız simgesine dokunarak favorilere ekleyebilirsin.'
         : 'Seçilen filtrelere uygun maç bulunamadı.';
-      container.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
+      container.innerHTML = `${favBannerHtml}<div class="empty-state">${emptyMsg}</div>`;
       return;
     }
 
@@ -1499,7 +1573,7 @@
       return timeToMin(a.time) - timeToMin(b.time);
     });
 
-    container.innerHTML = filtered.map(m => {
+    container.innerHTML = favBannerHtml + filtered.map(m => {
       const live = getEffectiveLive(m.id);
       const primary = m.picks.find(p => p.primary) || m.picks[0];
       const primaryEval = Evaluator.evaluate(primary.rule, live);
@@ -1767,6 +1841,26 @@
   });
 
   document.getElementById('matchesContainer').addEventListener('click', e => {
+    const testNotifBtn = e.target.closest('[data-test-notif]');
+    if (testNotifBtn) {
+      sendMatchNotification('Bildirim testi başarılı', 'Favori maçlarının gol, devre arası ve maç sonu bildirimleri anlık düşecek.', true);
+      return;
+    }
+
+    const enableNotifBtn = e.target.closest('[data-enable-notif]');
+    if (enableNotifBtn) {
+      localStorage.setItem(NOTIF_PROMPTED_KEY, '1');
+      if ('Notification' in window) {
+        Notification.requestPermission().then(perm => {
+          if (perm === 'granted') {
+            sendMatchNotification('Bildirimler açıldı', 'Favori maçlarının tüm olayları bu cihaza anlık gelecek.', true);
+          }
+          renderMatches();
+        }).catch(() => {});
+      }
+      return;
+    }
+
     const favBtn = e.target.closest('[data-toggle-fav]');
     if (favBtn) {
       e.stopPropagation();
@@ -1872,13 +1966,21 @@
     btn.textContent = isHidden ? 'Detay' : 'Gizle';
   });
 
-  // Başlat — Dün raporu + Sürekli canlı+bülten tarama (60 sn) + Canlı skor senkronizasyonu (4 sn, sekme arka plandayken duraklar)
+  // Başlat — Dün raporu + Sürekli canlı+bülten tarama (60 sn) + Canlı skor & bildirim takibi (4 sn; favori maç varsa arka planda da 8 sn devam eder)
   renderAll();
   archiveTodayMatches();
   loadYesterdayReport();
   syncAutoPicks();
   syncLiveScores();
-  setInterval(() => { if (!document.hidden) syncLiveScores(); }, 4000);
+  let bgTick = 0;
+  setInterval(() => {
+    if (!document.hidden) {
+      syncLiveScores();
+    } else if (favoriteIds.size > 0) {
+      bgTick++;
+      if (bgTick % 2 === 0) syncLiveScores();
+    }
+  }, 4000);
   setInterval(() => { if (!document.hidden) syncAutoPicks(); }, 60000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) syncLiveScores();

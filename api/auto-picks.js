@@ -42,9 +42,8 @@ const BLOCKED_KEYWORDS = [
 ];
 
 function getIstanbulDateStr() {
-  const now = new Date();
-  const tr = new Date(now.getTime() + 3 * 60 * 60 * 1000);
-  return tr.toISOString().slice(0, 10);
+  // Bülten günü 03:00 İstanbul'da (UTC 00:00) yenilenir — 23:00 Şampiyonlar Ligi maçları bitmeden sıfırlanmaz!
+  return new Date().toISOString().slice(0, 10);
 }
 
 function formatIstanbulTime(unixSec) {

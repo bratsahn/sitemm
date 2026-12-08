@@ -7,9 +7,10 @@
   const CURATED_DATE = window.CURATED_DATE_STR || '2026-12-06';
 
   function getIstanbulDateOffset(daysOffset = 0) {
+    // Bülten günü 03:00 İstanbul'da (UTC 00:00) yenilenir; 23:00 Şampiyonlar Ligi maçları 00:00'da sıfırlanmaz!
     const now = new Date();
-    const tr = new Date(now.getTime() + (3 * 60 * 60 * 1000) + (daysOffset * 86400000));
-    return tr.toISOString().slice(0, 10);
+    const bettingDay = new Date(now.getTime() + (daysOffset * 86400000));
+    return bettingDay.toISOString().slice(0, 10);
   }
 
   const TODAY_STR = getIstanbulDateOffset(0);

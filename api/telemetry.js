@@ -2,8 +2,8 @@
 const { getJsonKey, setJsonKey } = require('../lib/store');
 
 function getIstanbulDateStr() {
-  const tr = new Date(Date.now() + 3 * 60 * 60 * 1000);
-  return tr.toISOString().slice(0, 10);
+  // Bülten günü 03:00 İstanbul'da (UTC 00:00) yenilenir
+  return new Date().toISOString().slice(0, 10);
 }
 
 function getIstanbulTimeStr() {

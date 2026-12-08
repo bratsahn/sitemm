@@ -4,9 +4,8 @@ const { fetchEspnFallback, fetchFlashscoreFeed } = require('../lib/providers');
 const STANDINGS_SLUGS = ['tur.1', 'eng.1', 'ger.1', 'esp.1', 'ita.1', 'fra.1', 'por.1', 'ned.1', 'bel.1', 'sco.1', 'ger.2'];
 
 function getIstanbulDateStr() {
-  const now = new Date();
-  const tr = new Date(now.getTime() + 3 * 60 * 60 * 1000);
-  return tr.toISOString().slice(0, 10);
+  // Bülten günü 03:00 İstanbul'da (UTC 00:00) yenilenir
+  return new Date().toISOString().slice(0, 10);
 }
 
 function formatIstanbulTime(unixSec) {

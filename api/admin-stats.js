@@ -2,8 +2,9 @@
 const { isPersistentConfigured, getDayStore, getJsonKey } = require('../lib/store');
 
 function getIstanbulDateStr(offsetDays = 0) {
-  const tr = new Date(Date.now() + 3 * 60 * 60 * 1000 + offsetDays * 86400000);
-  return tr.toISOString().slice(0, 10);
+  // Bülten günü 03:00 İstanbul'da (UTC 00:00) yenilenir
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  return d.toISOString().slice(0, 10);
 }
 
 module.exports = async function handler(req, res) {

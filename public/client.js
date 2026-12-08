@@ -229,9 +229,15 @@
     titleEl.textContent = `Dün raporu (${yFormatted})`;
 
     try {
-      const res = await fetch(`/api/sofascore/scheduled?date=${YESTERDAY_STR}`);
-      const json = await res.json();
-      const events = (json.ok && Array.isArray(json.data?.events)) ? json.data.events : [];
+      // Gece 00:00-03:00 arası başlayan maçlar takvim olarak ertesi günün Mackolik listesinde olabildiği için iki günü birleştir
+      const [resY, resT] = await Promise.all([
+        fetch(`/api/sofascore/scheduled?date=${YESTERDAY_STR}`).then(r => r.json()).catch(() => null),
+        fetch(`/api/sofascore/scheduled?date=${TODAY_STR}`).then(r => r.json()).catch(() => null)
+      ]);
+      const events = [
+        ...((resY && resY.ok && Array.isArray(resY.data?.events)) ? resY.data.events : []),
+        ...((resT && resT.ok && Array.isArray(resT.data?.events)) ? resT.data.events : [])
+      ];
 
       let mainTotal = 0, mainWon = 0;
       let allTotal = 0, allWon = 0;

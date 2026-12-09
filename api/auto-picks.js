@@ -36,10 +36,24 @@ const ALLOWED_COUNTRY_LEAGUES = [
 const STANDINGS_SLUGS = ['tur.1', 'eng.1', 'ger.1', 'esp.1', 'ita.1', 'fra.1', 'por.1', 'ned.1', 'bel.1', 'sco.1', 'ger.2'];
 
 const BLOCKED_KEYWORDS = [
-  'kadın', 'women', 'u19', 'u20', 'u21', 'u23', 'rezerv', 'reserve',
-  'genç', 'youth', 'amatör', 'bölgesel', '3. lig', '2. lig', 'liga 2',
-  'liga 3', 'primera b', 'nacional b', 'oberliga', 'regionalliga', 'serie c', 'serie d'
+  'kadın', 'women', 'u17', 'u18', 'u19', 'u20', 'u21', 'u23', 'rezerv', 'reserve',
+  'genç', 'youth', 'amatör', 'bölgesel', '3. lig', '3.lig', '2. lig', '2.lig', '4. lig', '4.lig',
+  'rfef', 'liga 2', 'liga 3', 'primera b', 'nacional b', 'oberliga', 'regionalliga', 'serie c', 'serie d'
 ];
+
+const BLOCKED_COUNTRIES = [
+  'ruanda', 'angola', 'tayvan', 'burundi', 'etiyopya', 'tanzanya', 'kenya', 'uganda',
+  'lüksemburg', 'andorra', 'san marino', 'cebelitarık', 'faroe', 'malta', 'bahreyn',
+  'umman', 'kuveyt', 'bangladeş', 'myanmar', 'kamboçya', 'nikaragua', 'jamaika', 'haiti'
+];
+
+function isBlockedLeague(compName, countryName) {
+  const n = (compName || '').toLowerCase();
+  const c = (countryName || '').toLowerCase();
+  if (BLOCKED_KEYWORDS.some(bk => n.includes(bk))) return true;
+  if (BLOCKED_COUNTRIES.some(bc => c.includes(bc))) return true;
+  return false;
+}
 
 function getIstanbulDateStr() {
   // Bülten günü 03:00 İstanbul'da (UTC 00:00) yenilenir — 23:00 Şampiyonlar Ligi maçları bitmeden sıfırlanmaz!
@@ -248,16 +262,19 @@ function buildSmartPicksAndComment(home, away, leagueName, odds, hSt, aSt) {
     }
     if (u25 && u25 <= 1.60) picks.push({ label: '2.5 Üst', odd: u25, rule: 'OU_25_U', primary: false });
     comment = `${away} deplasmanda olmasına rağmen belirgin güç üstünlüğüyle öne çıkıyor (${m2.toFixed(2)}). ${urgencyNote}`;
-  } else if (u25 && u25 <= 1.55) {
-    score += 32;
-    if (kgv && kgv <= 1.58) {
+  } else if (u25 && u25 <= 1.58) {
+    score += 34;
+    if (kgv && kgv >= 1.35 && kgv <= 1.62 && u25 < 1.42) {
       picks.push({ label: 'KG Var', odd: kgv, rule: 'KG_VAR', primary: true });
       picks.push({ label: '2.5 Üst', odd: u25, rule: 'OU_25_U', primary: false });
       score += 14;
       comment = `İki hücum odaklı ekibin karşılaşmasında karşılıklı gol (${kgv.toFixed(2)}) ve 2.5 üst (${u25.toFixed(2)}) güçlü. ${urgencyNote}`;
     } else {
       picks.push({ label: '2.5 Üst', odd: u25, rule: 'OU_25_U', primary: true });
-      comment = `Günün gol beklentisi en yüksek eşleşmelerinden (2.5 Üst: ${u25.toFixed(2)}). ${urgencyNote}`;
+      if (kgv && kgv >= 1.30 && kgv <= 1.68) {
+        picks.push({ label: 'KG Var', odd: kgv, rule: 'KG_VAR', primary: false });
+      }
+      comment = `Günün gol beklentisi en yüksek eşleşmelerinden; 2.5 üst (${u25.toFixed(2)}) değer olarak öne çıkıyor. ${urgencyNote}`;
     }
   } else if ((m1 && m1 < 1.28) || (m2 && m2 < 1.28)) {
     const isHome = Boolean(m1 && m1 < 1.28);
@@ -412,11 +429,10 @@ module.exports = async function handler(req, res) {
       if (!mk || mk.state !== 'live') continue;
       const compName = mkComps[mk.competitionId]?.name || '';
       const countryName = mkComps[mk.competitionId]?.country?.name || '';
-      const nLower = compName.toLowerCase();
-      if (BLOCKED_KEYWORDS.some(bk => nLower.includes(bk))) continue;
+      if (isBlockedLeague(compName, countryName)) continue;
 
       const meta = findLeagueMeta(compName, countryName);
-      const lw = meta.weight > 0 ? meta.weight : 60; // Tüm profesyonel dünya ligleri canlıya dahil!
+      const lw = meta.weight > 0 ? meta.weight : 60; // Kaliteli profesyonel dünya ligleri canlıya dahil!
 
       const isHT = mk.substate === 'halfTime' || mk.statusBoxContent === 'İY';
       let liveMin = isHT ? 45 : null;
@@ -531,11 +547,35 @@ module.exports = async function handler(req, res) {
     const selectedPre = candidates.sort((a, b) => a.time.localeCompare(b.time));
     selectedPre.forEach(x => delete x._score);
 
-    // Gün içi TÜM tahminleri (sabah/gece bitenler + canlıya düşenler + maç öncesi) merkezi depoda birleştir ve kilitle!
-    // Yeni güne (dateStr) geçildiğinde anahtar otomatik sıfırlanır.
-    const mergedMatches = Array.isArray(savedDay?.matches) ? [...savedDay.matches] : [];
-    const existingIds = new Set(mergedMatches.map(m => m.id));
+    // Gün içi TÜM tahminleri merkezi depoda birleştir; dünden sızan veya amatör/engelli lig maçlarını otomatik temizle!
+    const forceRefresh = req.query && req.query.refresh === '1';
+    const rawSaved = Array.isArray(savedDay?.matches) ? savedDay.matches : [];
+    const mergedMatches = [];
     let storeChanged = false;
+
+    for (const sm of rawSaved) {
+      // Bugünün Mackolik takviminde hiç olmayan (dünden sızmış) maçları otomatik çıkar!
+      if (mkMatches.length >= 20 && sm.iddaaCode && !mkByIddaaCode.has(Number(sm.iddaaCode))) {
+        storeChanged = true;
+        continue;
+      }
+      // Engelli/amatör lig canlı tahminlerini temizle
+      if (sm.isLiveOnly && isBlockedLeague(sm.league, sm.country)) {
+        storeChanged = true;
+        continue;
+      }
+      // refresh=1 istendiyse henüz başlamamış maç öncesi tahminleri yeni algoritma ile tazele
+      if (forceRefresh && !sm.isLiveOnly) {
+        const mk = sm.iddaaCode ? mkByIddaaCode.get(Number(sm.iddaaCode)) : null;
+        if (mk && mk.state === 'pre') {
+          storeChanged = true;
+          continue;
+        }
+      }
+      mergedMatches.push(sm);
+    }
+
+    const existingIds = new Set(mergedMatches.map(m => m.id));
 
     for (const m of [...selectedLive, ...selectedPre]) {
       if (!existingIds.has(m.id)) {
@@ -549,15 +589,15 @@ module.exports = async function handler(req, res) {
     const allPre = mergedMatches.filter(m => !m.isLiveOnly).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
     const orderedMatches = [...allLive, ...allPre];
 
-    let autoCoupons = (Array.isArray(savedDay?.autoCoupons) && savedDay.autoCoupons.length > 0)
+    let autoCoupons = (!forceRefresh && Array.isArray(savedDay?.autoCoupons) && savedDay.autoCoupons.length > 0)
       ? savedDay.autoCoupons
       : buildAutoCoupons(allPre);
 
-    if ((!savedDay?.autoCoupons || savedDay.autoCoupons.length === 0) && autoCoupons.some(c => c.legs.length > 0)) {
+    if ((forceRefresh || !savedDay?.autoCoupons || savedDay.autoCoupons.length === 0) && autoCoupons.some(c => c.legs.length > 0)) {
       storeChanged = true;
     }
 
-    if (storeChanged && orderedMatches.length > 0) {
+    if (storeChanged) {
       await saveDayStore(dateStr, { matches: orderedMatches, autoCoupons });
     }
 

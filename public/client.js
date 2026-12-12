@@ -1731,110 +1731,229 @@
     if (m) showToast('Kuponuma eklendi', `${m.home} - ${m.away} · ${label} (${finalOdd.toFixed(2)}${liveOdd ? ' · Canlı' : ''})`);
   }
 
-  // ==================== KUPON YORUMLATMA PENCERESİ ====================
-  function closeCouponAnalysisModal() {
-    document.getElementById('couponAnalysisModal')?.classList.add('hidden');
+  // ==================== TAHMİN BUILDER (SADECE MAÇ SEÇ -> AĞIR ANALİZLİ KOMBİNE) ====================
+  const tbState = {
+    allMatches: [],
+    loaded: false,
+    selectedCodes: new Set(),
+    riskMode: 'balanced',
+    search: '',
+    lastResult: null
+  };
+
+  function closeTahminBuilder() {
+    document.getElementById('tahminBuilderModal')?.classList.add('hidden');
     if (!state.viewingStatsMatchId) document.body.style.overflow = '';
   }
 
-  async function openCouponAnalysisModal() {
-    const modal = document.getElementById('couponAnalysisModal');
-    const bodyEl = document.getElementById('caModalBody');
-    const subEl = document.getElementById('caModalSub');
-    if (!modal || !bodyEl) return;
+  function renderBuilderSelectionUI() {
+    const chipsEl = document.getElementById('tbSelectedChips');
+    const listEl = document.getElementById('tbMatchList');
+    const countEl = document.getElementById('tbSelCountText');
+    const runBtn = document.getElementById('btnRunBuilder');
+    if (!listEl) return;
 
-    let legs = [];
-    if (state.activeCoupon === 'custom') {
-      legs = state.customLegs;
-    } else {
-      const preset = PRESET_COUPONS.find(c => c.id === state.activeCoupon);
-      legs = preset ? preset.legs : [];
+    const selectedObjs = tbState.allMatches.filter(m => tbState.selectedCodes.has(m.iddaaCode));
+    if (countEl) countEl.textContent = `${selectedObjs.length} maç seçildi (maks. 12)`;
+    if (runBtn) runBtn.disabled = selectedObjs.length === 0;
+
+    if (chipsEl) {
+      if (selectedObjs.length > 0) {
+        chipsEl.classList.remove('hidden');
+        chipsEl.innerHTML = `
+          <div class="tb-chips-head">
+            <span>Seçilen maçlar (${selectedObjs.length})</span>
+            <button type="button" class="btn-link" id="btnTbClearSel" style="padding:3px 8px;font-size:11.5px;">Temizle</button>
+          </div>
+          <div class="tb-chips-list">
+            ${selectedObjs.map(m => `
+              <button type="button" class="tb-chip" data-tb-toggle="${m.iddaaCode}">
+                ${m.home} - ${m.away} <span>&times;</span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+        document.getElementById('btnTbClearSel')?.addEventListener('click', () => {
+          tbState.selectedCodes.clear();
+          renderBuilderSelectionUI();
+        });
+      } else {
+        chipsEl.classList.add('hidden');
+        chipsEl.innerHTML = '';
+      }
     }
-    if (legs.length === 0) return;
+
+    const q = normalize(tbState.search);
+    const filtered = tbState.allMatches.filter(m => {
+      if (!q) return true;
+      return normalize(`${m.home} ${m.away} ${m.league} ${m.country}`).includes(q);
+    }).slice(0, 80);
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">Aramana uygun maç bulunamadı.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(m => {
+      const isSel = tbState.selectedCodes.has(m.iddaaCode);
+      const timeBadge = m.isLive
+        ? `<span class="minute-text is-live"><span class="live-dot"></span>Canlı ${m.liveScore ? `${m.liveScore.home}-${m.liveScore.away}` : ''}</span>`
+        : `<span class="minute-text">${m.time}</span>`;
+      return `
+        <div class="tb-match-row ${isSel ? 'is-selected' : ''}" data-tb-toggle="${m.iddaaCode}">
+          <div class="tb-row-left">
+            <span class="tb-check">${isSel ? '✓' : '+'}</span>
+            <div class="tb-row-info">
+              <div class="tb-row-teams">${m.home} - ${m.away}</div>
+              <div class="tb-row-meta">${m.country ? `${m.country} · ` : ''}${m.league}</div>
+            </div>
+          </div>
+          <div class="tb-row-right">${timeBadge}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function openTahminBuilder() {
+    const modal = document.getElementById('tahminBuilderModal');
+    const pickerView = document.getElementById('tbPickerView');
+    const resultView = document.getElementById('tbResultView');
+    if (!modal) return;
 
     closeCouponDrawer();
     modal.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
-    subEl.textContent = `${legs.length} maç · Oran, olasılık ve risk analizi`;
-    bodyEl.innerHTML = `<div class="empty-state">Kuponun analiz ediliyor...</div>`;
+    pickerView?.classList.remove('hidden');
+    resultView?.classList.add('hidden');
 
-    const payloadLegs = legs.map(leg => {
-      const m = MATCHES.find(x => x.id === leg.matchId) || onDemandMatches.get(leg.matchId);
-      const live = getEffectiveLive(leg.matchId);
-      return {
-        matchId: leg.matchId,
-        home: m ? m.home : 'Ev',
-        away: m ? m.away : 'Deplasman',
-        league: m ? m.league : '',
-        label: leg.label,
-        odd: Number(leg.odd),
-        rule: leg.rule,
-        trap: Boolean(m?.trap),
-        odds: m?.odds || {},
-        live: {
-          status: live.status,
-          homeScore: live.homeScore,
-          awayScore: live.awayScore,
-          minute: live.minute
+    if (!tbState.loaded) {
+      const listEl = document.getElementById('tbMatchList');
+      if (listEl) listEl.innerHTML = `<div class="empty-state">Günün tüm bülteni yükleniyor...</div>`;
+      try {
+        const res = await fetch(`/api/tahmin-builder?date=${TODAY_STR}`);
+        const json = await res.json();
+        if (json.ok && Array.isArray(json.matches)) {
+          tbState.allMatches = json.matches;
+          tbState.loaded = true;
         }
-      };
-    });
+      } catch {}
+    }
+    renderBuilderSelectionUI();
+  }
+
+  async function runTahminBuilder() {
+    const selectedObjs = tbState.allMatches.filter(m => tbState.selectedCodes.has(m.iddaaCode)).slice(0, 12);
+    if (selectedObjs.length === 0) return;
+
+    const pickerView = document.getElementById('tbPickerView');
+    const resultView = document.getElementById('tbResultView');
+    pickerView?.classList.add('hidden');
+    resultView?.classList.remove('hidden');
+    resultView.innerHTML = `<div class="empty-state">Seçtiğin ${selectedObjs.length} maç için lig durumu, puan ihtiyacı, son 5 maç formu, oyuncu istatistikleri ve tüm oran piyasaları analiz ediliyor...</div>`;
 
     try {
-      const res = await fetch('/api/analyze-coupon', {
+      const res = await fetch('/api/tahmin-builder', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ legs: payloadLegs, stake: state.stake })
+        body: JSON.stringify({ matches: selectedObjs, riskMode: tbState.riskMode })
       });
       const json = await res.json();
-      if (!json.ok) {
-        bodyEl.innerHTML = `<div class="empty-state">${json.error || 'Kupon yorumlanamadı.'}</div>`;
+      if (!json.ok || !Array.isArray(json.items)) {
+        resultView.innerHTML = `<div class="empty-state">${json.error || 'Kombine üretilemedi.'}</div><button type="button" class="btn-link" id="btnTbBackErr" style="width:100%;margin-top:8px;">Maç seçimine dön</button>`;
+        document.getElementById('btnTbBackErr')?.addEventListener('click', () => {
+          resultView.classList.add('hidden');
+          pickerView?.classList.remove('hidden');
+        });
         return;
       }
 
-      const isCustom = state.activeCoupon === 'custom';
-      const toneClass = `is-${json.verdictTone || 'mid'}`;
+      tbState.lastResult = json;
+      const toneClass = json.comboScore >= 70 ? 'is-safe' : json.comboScore >= 52 ? 'is-mid' : 'is-high';
 
-      bodyEl.innerHTML = `
+      resultView.innerHTML = `
         <div class="ca-summary">
           <div class="ca-summary-top">
             <div>
-              <div class="ca-verdict ${toneClass}">${json.verdictTitle}</div>
-              <div class="ca-sub-metrics">Toplam oran <strong class="mono">${json.totalOdd.toFixed(2)}</strong> · Tahmini olasılık <strong class="mono">%${json.combinedProb}</strong></div>
+              <div class="ca-verdict ${toneClass}">${json.items.length} Maçlık ${json.modeLabel} Kombine</div>
+              <div class="ca-sub-metrics">Toplam oran <strong class="mono">${json.totalOdd.toFixed(2)}</strong> · 100 TL kazanç <strong class="mono">${json.payout100.toFixed(2)} TL</strong></div>
             </div>
-            <div class="ca-score-pill ${toneClass} mono">${json.overallScore}/100</div>
+            <div class="ca-score-pill ${toneClass} mono">${json.comboScore}/100</div>
           </div>
           <p class="ca-summary-text">${json.summary}</p>
+          <div class="tb-res-actions">
+            <button type="button" class="btn btn-primary" id="btnTbApplyAll">Tümünü Kuponuma Aktar</button>
+            <button type="button" class="btn-link" id="btnTbBack">Maçları değiştir</button>
+          </div>
         </div>
         <div class="ca-legs-list">
-          ${json.legs.map(l => {
-            const swapBtn = (isCustom && l.alternative)
-              ? `<button type="button" class="btn btn-primary ca-act-btn" data-ca-swap="${l.matchId}" data-ca-label="${l.alternative.label}" data-ca-odd="${l.alternative.odd}" data-ca-rule="${l.alternative.rule}">Değiştir: ${l.alternative.label} (${l.alternative.odd.toFixed(2)})</button>`
-              : '';
-            const removeBtn = (isCustom && (l.riskCode === 'high' || l.riskCode === 'trap') && legs.length > 1)
-              ? `<button type="button" class="btn-link ca-act-btn" data-ca-remove="${l.matchId}">Kupondan çıkar</button>`
-              : '';
-            return `
-              <div class="ca-leg-card">
-                <div class="ca-leg-head">
-                  <span class="ca-leg-match">${l.matchTitle}</span>
-                  <span class="ca-risk-badge is-${l.riskCode}">${l.risk} · ${l.score}</span>
-                </div>
-                <div class="ca-leg-pick">
-                  <strong>${l.label}</strong>
-                  <span class="mono">${l.odd.toFixed(2)}</span>
-                  <span class="ca-prob">~%${l.prob}</span>
-                </div>
-                <p class="ca-leg-comment">${l.comment}</p>
-                <div class="ca-leg-action">${l.actionText}</div>
-                ${(swapBtn || removeBtn) ? `<div class="ca-actions">${swapBtn}${removeBtn}</div>` : ''}
+          ${json.items.map(it => `
+            <div class="ca-leg-card">
+              <div class="ca-leg-head">
+                <span class="ca-leg-match">${it.home} - ${it.away}</span>
+                <span class="ca-risk-badge is-safe">Güven ${it.pick.confidence}/100</span>
               </div>
-            `;
-          }).join('')}
+              <div class="tb-leg-league">${it.league} · ${it.time}</div>
+              <div class="tb-pick-banner">
+                <div>
+                  <span class="tb-pick-kicker">Önerilen tahmin</span>
+                  <strong class="tb-pick-main">${it.pick.label}</strong>
+                </div>
+                <span class="tb-pick-odd mono">${Number(it.pick.odd).toFixed(2)}</span>
+              </div>
+              ${it.alternative ? `<div class="tb-alt-line">Alternatif: <strong>${it.alternative.label}</strong> (<span class="mono">${Number(it.alternative.odd).toFixed(2)}</span>) · Beklenen gol: <span class="mono">${it.expectedGoals}</span></div>` : ''}
+              <div class="tb-deep-grid">
+                <div class="tb-deep-row"><strong>Neden bu tahmin:</strong> ${it.analysis.why}</div>
+                <div class="tb-deep-row"><strong>Lig & Puan İhtiyacı:</strong> ${it.analysis.leagueInfo}</div>
+                <div class="tb-deep-row"><strong>Son Maç Formu:</strong> ${it.analysis.formInfo}</div>
+                <div class="tb-deep-row"><strong>Oyuncu & Kadro:</strong> ${it.analysis.playerInfo}</div>
+                ${it.analysis.liveInfo ? `<div class="tb-deep-row is-live-row"><strong>Canlı Akış:</strong> ${it.analysis.liveInfo}</div>` : ''}
+              </div>
+            </div>
+          `).join('')}
         </div>
       `;
+
+      document.getElementById('btnTbBack')?.addEventListener('click', () => {
+        resultView.classList.add('hidden');
+        pickerView?.classList.remove('hidden');
+      });
+
+      document.getElementById('btnTbApplyAll')?.addEventListener('click', () => {
+        for (const it of json.items) {
+          if (!MATCHES.some(x => x.id === it.matchId)) {
+            MATCHES.push({
+              id: it.matchId,
+              home: it.home,
+              away: it.away,
+              league: it.league,
+              leagueKey: 'dunya',
+              time: it.time,
+              aliasesHome: [it.home.toLowerCase()],
+              aliasesAway: [it.away.toLowerCase()],
+              standings: it.analysis.leagueInfo,
+              injuries: it.analysis.playerInfo,
+              comment: it.analysis.why,
+              odds: {},
+              picks: [{ label: it.pick.label, odd: it.pick.odd, rule: it.pick.rule, primary: true }]
+            });
+          }
+          state.customLegs = state.customLegs.filter(l => l.matchId !== it.matchId);
+          state.customLegs.push({
+            matchId: it.matchId,
+            label: it.pick.label,
+            odd: Number(it.pick.odd),
+            rule: it.pick.rule
+          });
+        }
+        saveCustomLegs();
+        state.activeCoupon = 'custom';
+        renderCoupon();
+        syncLiveScores();
+        closeTahminBuilder();
+        showToast('Kombine Kuponuma aktarıldı', `${json.items.length} maç · Toplam oran ${json.totalOdd.toFixed(2)}`);
+      });
     } catch {
-      bodyEl.innerHTML = `<div class="empty-state">Kupon yorumlama servisi geçici olarak yanıt vermedi.</div>`;
+      resultView.innerHTML = `<div class="empty-state">Tahmin Builder geçici olarak yanıt vermedi.</div>`;
     }
   }
 
@@ -2139,9 +2258,6 @@
       legs = preset ? preset.legs : [];
     }
 
-    const analyzeBtn = document.getElementById('btnAnalyzeCoupon');
-    if (analyzeBtn) analyzeBtn.classList.toggle('hidden', legs.length === 0);
-
     const legsEl = document.getElementById('couponLegs');
     const badgeEl = document.getElementById('couponStatusBadge');
 
@@ -2278,31 +2394,33 @@
     renderCoupon();
   });
 
-  document.getElementById('btnAnalyzeCoupon')?.addEventListener('click', openCouponAnalysisModal);
-  document.getElementById('caClose')?.addEventListener('click', closeCouponAnalysisModal);
-  document.getElementById('caBackdrop')?.addEventListener('click', closeCouponAnalysisModal);
+  document.getElementById('btnOpenBuilder')?.addEventListener('click', openTahminBuilder);
+  document.getElementById('tbClose')?.addEventListener('click', closeTahminBuilder);
+  document.getElementById('tbBackdrop')?.addEventListener('click', closeTahminBuilder);
+  document.getElementById('btnRunBuilder')?.addEventListener('click', runTahminBuilder);
 
-  document.getElementById('caModalBody')?.addEventListener('click', e => {
-    const swapBtn = e.target.closest('[data-ca-swap]');
-    if (swapBtn) {
-      addToCustomCoupon(
-        Number(swapBtn.dataset.caSwap),
-        swapBtn.dataset.caLabel,
-        Number(swapBtn.dataset.caOdd),
-        swapBtn.dataset.caRule
-      );
-      openCouponAnalysisModal();
-      return;
+  document.getElementById('tbSearchInput')?.addEventListener('input', e => {
+    tbState.search = e.target.value;
+    renderBuilderSelectionUI();
+  });
+
+  document.getElementById('tbRiskModes')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-tb-mode]');
+    if (!btn) return;
+    tbState.riskMode = btn.dataset.tbMode;
+    document.querySelectorAll('.tb-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+  });
+
+  document.getElementById('tbModalBody')?.addEventListener('click', e => {
+    const row = e.target.closest('[data-tb-toggle]');
+    if (!row) return;
+    const code = Number(row.dataset.tbToggle);
+    if (tbState.selectedCodes.has(code)) {
+      tbState.selectedCodes.delete(code);
+    } else if (tbState.selectedCodes.size < 12) {
+      tbState.selectedCodes.add(code);
     }
-    const rmBtn = e.target.closest('[data-ca-remove]');
-    if (rmBtn) {
-      const id = Number(rmBtn.dataset.caRemove);
-      state.customLegs = state.customLegs.filter(l => l.matchId !== id);
-      saveCustomLegs();
-      renderCoupon();
-      if (state.customLegs.length > 0) openCouponAnalysisModal();
-      else closeCouponAnalysisModal();
-    }
+    renderBuilderSelectionUI();
   });
 
   // Maç detay penceresindeki tahminlere (tüm bültenden aranan maçlar dahil) tıklayınca Kuponuma ekle

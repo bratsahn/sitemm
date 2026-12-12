@@ -24,9 +24,12 @@
         </div>
       </div>
 
-      <div id="syncBadge" class="sync-status sync-loading">
-        <span class="dot"></span>
-        <span id="syncText">Bağlanıyor</span>
+      <div class="topbar-right">
+        <button type="button" id="btnOpenBuilder" class="btn btn-builder">Tahmin Builder</button>
+        <div id="syncBadge" class="sync-status sync-loading">
+          <span class="dot"></span>
+          <span id="syncText">Bağlanıyor</span>
+        </div>
       </div>
     </div>
   </header>
@@ -150,7 +153,6 @@
             <span>Olası kazanç</span>
             <strong id="couponPayout" class="mono">0.00 TL</strong>
           </div>
-          <button id="btnAnalyzeCoupon" class="btn btn-primary coupon-analyze-btn hidden">Kuponu yorumlat</button>
           <button id="btnClearCustom" class="btn btn-danger-ghost hidden">Kuponu temizle</button>
         </div>
       </div>
@@ -235,19 +237,39 @@
     </div>
   </div>
 
-  <!-- Kupon Yorumlatma Penceresi -->
-  <div id="couponAnalysisModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="caModalTitle">
-    <div class="modal-backdrop" id="caBackdrop"></div>
-    <div class="modal-box">
+  <!-- Tahmin Builder Penceresi (Sadece Maçları Seç -> Ağır Analizli Kombine Tahmin) -->
+  <div id="tahminBuilderModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tbModalTitle">
+    <div class="modal-backdrop" id="tbBackdrop"></div>
+    <div class="modal-box tb-modal-box">
       <div class="sheet-handle"></div>
       <div class="modal-header">
         <div>
-          <h3 id="caModalTitle">Kupon yorumu ve öneriler</h3>
-          <span id="caModalSub" class="modal-sub">Oran, olasılık ve risk analizi</span>
+          <h3 id="tbModalTitle">Tahmin Builder</h3>
+          <span id="tbModalSub" class="modal-sub">Sadece maçları seç, ağır analizle kombineni biz çıkaralım</span>
         </div>
-        <button id="caClose" class="icon-btn" aria-label="Kapat">&times;</button>
+        <button id="tbClose" class="icon-btn" aria-label="Kapat">&times;</button>
       </div>
-      <div id="caModalBody" class="modal-body"></div>
+      <div id="tbModalBody" class="modal-body">
+        <div id="tbPickerView">
+          <div class="tb-controls">
+            <input type="text" id="tbSearchInput" class="search-input" placeholder="Maç, takım veya lig ara..." />
+            <div class="tb-modes" id="tbRiskModes">
+              <button type="button" class="tb-mode-btn" data-tb-mode="banko">Banko</button>
+              <button type="button" class="tb-mode-btn active" data-tb-mode="balanced">Dengeli</button>
+              <button type="button" class="tb-mode-btn" data-tb-mode="high">Yüksek Oran</button>
+            </div>
+          </div>
+          <div id="tbSelectedChips" class="tb-selected-box hidden"></div>
+          <div id="tbMatchList" class="tb-match-list">
+            <div class="empty-state">Günün maçları yükleniyor...</div>
+          </div>
+          <div class="tb-footer-bar">
+            <span id="tbSelCountText" class="tb-sel-count">0 maç seçildi</span>
+            <button type="button" id="btnRunBuilder" class="btn btn-primary" disabled>Kombine tahmin üret</button>
+          </div>
+        </div>
+        <div id="tbResultView" class="hidden"></div>
+      </div>
     </div>
   </div>
 

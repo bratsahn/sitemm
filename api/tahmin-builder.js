@@ -235,12 +235,18 @@ function parseEspnDeepContext(sum, leagueEntries, homeName, awayName) {
   return out;
 }
 
-function buildSameMatchCombo(match, markets, deep, expectedGoals, riskMode) {
+function buildSameMatchCombo(match, markets, deep, expectedGoals, riskMode, fsLive) {
   const { ms, cs, ou, kg } = markets;
   const hs = deep?.homeStanding;
   const as = deep?.awayStanding;
   const hf = deep?.homeForm;
   const af = deep?.awayForm;
+
+  const isLive = Boolean(match.isLive && match.liveScore);
+  const lh = isLive ? Number(match.liveScore.home ?? 0) : 0;
+  const la = isLive ? Number(match.liveScore.away ?? 0) : 0;
+  const lTot = lh + la;
+  const bothScored = isLive && lh >= 1 && la >= 1;
 
   const m1 = Number(ms['1']) || null;
   const m2 = Number(ms['2']) || null;
@@ -248,6 +254,7 @@ function buildSameMatchCombo(match, markets, deep, expectedGoals, riskMode) {
   const cs02 = Number(cs['0-2']) || (m2 ? Number((1 + (m2 - 1) * 0.42).toFixed(2)) : null);
   const u15 = Number(ou['1.5Ü']) || 1.24;
   const u25 = Number(ou['2.5Ü']) || 1.78;
+  const u35 = Number(ou['3.5Ü']) || 2.35;
   const a25 = Number(ou['2.5A']) || 1.85;
   const kgv = Number(kg['Var']) || 1.72;
   const kgy = Number(kg['Yok']) || 1.92;
@@ -265,6 +272,40 @@ function buildSameMatchCombo(match, markets, deep, expectedGoals, riskMode) {
     const raw = arr.reduce((a, b) => a * (Number(b) || 1.3), 1);
     return Number(Math.max(1.45, raw * corrFactor).toFixed(2));
   };
+
+  // CANLI MAÇ İÇİN MEVCUT SKOR VE xG'YE GÖRE DİNAMİK AYNI MAÇ KOMBİNE
+  if (isLive) {
+    const nextOverLabel = lTot === 0 ? (riskMode === 'high' ? '2.5 Üst' : '1.5 Üst')
+      : lTot === 1 ? (riskMode === 'high' ? '3.5 Üst' : '2.5 Üst')
+      : lTot === 2 ? '3.5 Üst'
+      : `${lTot + 0.5} Üst`;
+    const nextOverOdd = lTot === 0 ? (riskMode === 'high' ? u25 : u15)
+      : lTot === 1 ? (riskMode === 'high' ? u35 : u25)
+      : lTot === 2 ? u35
+      : 1.68;
+
+    const homeLeadingOrFav = lh > la || (lh === la && m1 && (!m2 || m1 <= m2));
+    const sideMain = homeLeadingOrFav ? (riskMode === 'banko' ? '1X' : 'MS 1') : (riskMode === 'banko' ? 'X2' : 'MS 2');
+    const sideOdd = homeLeadingOrFav
+      ? (riskMode === 'banko' ? (cs10 || 1.25) : (m1 || 1.65))
+      : (riskMode === 'banko' ? (cs02 || 1.28) : (m2 || 1.75));
+
+    const legs = [sideMain, nextOverLabel];
+    const oddParts = [sideOdd, nextOverOdd];
+    if (!bothScored && riskMode === 'high' && lTot <= 2) {
+      legs.push('KG Var');
+      oddParts.push(kgv);
+    }
+
+    const xgRow = fsLive?.stats?.find(s => s.label.includes('xG'));
+    const xgTxt = xgRow ? ` (Canlı xG: ${xgRow.home}-${xgRow.away})` : '';
+    return {
+      label: legs.join(' + '),
+      legs,
+      estimatedOdd: estOdd(oddParts, legs.length === 3 ? 0.74 : 0.84),
+      why: `Canlı ${lh}-${la} skoru${xgTxt} ve anlık oran akışına göre kalan sürede ${sideMain} + ${nextOverLabel} kombinasyonu öne çıkıyor.`
+    };
+  }
 
   let legs = [];
   let oddEst = 1.85;
@@ -402,8 +443,11 @@ function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle 
     });
   };
 
-  // Canlı maçsa mevcut skor/xG'ye göre ağırlıkla
-  const liveTot = match.isLive && match.liveScore ? (match.liveScore.home + match.liveScore.away) : 0;
+  // Canlı maçsa mevcut skor/xG'ye göre ağırlıkla — zaten sonuçlanmış bahisleri (ör. 1-1'de KG Var / 2-1'de 2.5 Üst) ASLA önerme!
+  const lhLive = match.isLive && match.liveScore ? Number(match.liveScore.home ?? 0) : 0;
+  const laLive = match.isLive && match.liveScore ? Number(match.liveScore.away ?? 0) : 0;
+  const liveTot = lhLive + laLive;
+  const liveBothScored = Boolean(match.isLive && lhLive >= 1 && laLive >= 1);
 
   // 1. Taraf (MS 1 / MS 2 / ÇŞ / MS+Üst)
   if (ms['1']) {
@@ -443,15 +487,15 @@ function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle 
     if (hf && af && ((hf.over25Rate + af.over25Rate) / 2) <= 40) bonus += 8;
     addCand('2.5 Alt', ou['2.5A'], 'OU_25_A', bonus, `Savunma öncelikli ve kontrollü oyun yapısı nedeniyle düşük skor bekleniyor (beklenen gol: ${expectedGoals}).`);
   }
-  if (ou['3.5Ü'] && expectedGoals >= 3.1) {
-    addCand('3.5 Üst', ou['3.5Ü'], 'OU_35_U', 10, `Çok yüksek hücum temposu nedeniyle 4+ gol sürpriz değil.`);
+  if (ou['3.5Ü'] && (!match.isLive || liveTot <= 3) && (expectedGoals >= 3.1 || (match.isLive && liveTot >= 2))) {
+    addCand('3.5 Üst', ou['3.5Ü'], 'OU_35_U', 12, `Yüksek hücum temposu ve mevcut skor akışı nedeniyle 4+ gol sürpriz değil.`);
   }
-  if (kg['Var']) {
+  if (kg['Var'] && !liveBothScored) {
     let bonus = 10 + (expectedGoals >= 2.65 ? 10 : 0);
     if (hf && af && ((hf.bttsRate + af.bttsRate) / 2) >= 60) bonus += 10;
     addCand('KG Var', kg['Var'], 'KG_VAR', bonus, `Her iki takımın da gol bulma ve kalesinde gol görme oranı yüksek.`);
   }
-  if (kg['Yok'] && expectedGoals <= 2.2) {
+  if (kg['Yok'] && !liveBothScored && expectedGoals <= 2.2) {
     addCand('KG Yok', kg['Yok'], 'KG_YOK', 10, `Taraflardan birinin skor üretmekte zorlanacağı bir eşleşme.`);
   }
   if (teamGoals['Ev 1.5Ü'] && hs && hs.gfAvg >= 1.65) {
@@ -501,7 +545,7 @@ function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle 
     liveInfo = `Canlı skor ${match.liveScore.home}-${match.liveScore.away}${match.minute ? ` (${match.minute}')` : ''}${extra ? ' · ' + extra : ''}`;
   }
 
-  const sameMatchCombo = buildSameMatchCombo(match, markets, deep, expectedGoals, riskMode);
+  const sameMatchCombo = buildSameMatchCombo(match, markets, deep, expectedGoals, riskMode, fsLive);
   const useMulti = betStyle === 'multi';
 
   return {
@@ -608,10 +652,10 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // Önce büyük ligler + canlılar, sonra başlama saatine göre sırala
+      // Canlı maçlar en üstte, sonra büyük ligler, sonra başlama saatine göre sırala
       list.sort((a, b) => {
-        if (a.isMajor !== b.isMajor) return a.isMajor ? -1 : 1;
         if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
+        if (a.isMajor !== b.isMajor) return a.isMajor ? -1 : 1;
         return a.time.localeCompare(b.time);
       });
 

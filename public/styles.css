@@ -2350,6 +2350,17 @@ html, body {
   margin-bottom: 10px;
 }
 
+.tb-search-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+.tb-live-filter {
+  display: inline-flex;
+  gap: 4px;
+}
+
 .tb-style-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;

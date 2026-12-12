@@ -252,7 +252,13 @@
       <div id="tbModalBody" class="modal-body">
         <div id="tbPickerView">
           <div class="tb-controls">
-            <input type="text" id="tbSearchInput" class="search-input" placeholder="Maç, takım veya lig ara..." />
+            <div class="tb-search-row">
+              <input type="text" id="tbSearchInput" class="search-input" placeholder="Maç, takım veya lig ara..." />
+              <div class="tb-live-filter" id="tbLiveFilter">
+                <button type="button" class="tb-mode-btn active" data-tb-live="all">Tümü</button>
+                <button type="button" class="tb-mode-btn" data-tb-live="live" id="tbLiveBtn">Canlı</button>
+              </div>
+            </div>
             <div class="tb-style-toggle" id="tbBetStyles">
               <button type="button" class="tb-mode-btn active" data-tb-style="legal">Yasal (Tek Tercih)</button>
               <button type="button" class="tb-mode-btn" data-tb-style="multi">Aynı Maç Kombine (2–3 Tercih)</button>

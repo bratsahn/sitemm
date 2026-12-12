@@ -1735,9 +1735,11 @@
   const tbState = {
     allMatches: [],
     loaded: false,
+    loadedAt: 0,
     selectedCodes: new Set(),
     riskMode: 'balanced',
     betStyle: 'legal',
+    liveOnly: false,
     search: '',
     lastResult: null
   };
@@ -1784,8 +1786,13 @@
       }
     }
 
+    const liveBtn = document.getElementById('tbLiveBtn');
+    const liveTotal = tbState.allMatches.filter(m => m.isLive).length;
+    if (liveBtn) liveBtn.textContent = `Canlı (${liveTotal})`;
+
     const q = normalize(tbState.search);
     const filtered = tbState.allMatches.filter(m => {
+      if (tbState.liveOnly && !m.isLive) return false;
       if (!q) return true;
       return normalize(`${m.home} ${m.away} ${m.league} ${m.country}`).includes(q);
     }).slice(0, 80);
@@ -1827,15 +1834,16 @@
     pickerView?.classList.remove('hidden');
     resultView?.classList.add('hidden');
 
-    if (!tbState.loaded) {
+    if (!tbState.loaded || Date.now() - tbState.loadedAt > 20000) {
       const listEl = document.getElementById('tbMatchList');
-      if (listEl) listEl.innerHTML = `<div class="empty-state">Günün tüm bülteni yükleniyor...</div>`;
+      if (!tbState.loaded && listEl) listEl.innerHTML = `<div class="empty-state">Günün tüm bülteni ve canlı maçlar yükleniyor...</div>`;
       try {
         const res = await fetch(`/api/tahmin-builder?date=${TODAY_STR}`);
         const json = await res.json();
         if (json.ok && Array.isArray(json.matches)) {
           tbState.allMatches = json.matches;
           tbState.loaded = true;
+          tbState.loadedAt = Date.now();
         }
       } catch {}
     }
@@ -2415,6 +2423,14 @@
 
   document.getElementById('tbSearchInput')?.addEventListener('input', e => {
     tbState.search = e.target.value;
+    renderBuilderSelectionUI();
+  });
+
+  document.getElementById('tbLiveFilter')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-tb-live]');
+    if (!btn) return;
+    tbState.liveOnly = btn.dataset.tbLive === 'live';
+    document.querySelectorAll('#tbLiveFilter .tb-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
     renderBuilderSelectionUI();
   });
 

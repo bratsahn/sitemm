@@ -1737,6 +1737,7 @@
     loaded: false,
     selectedCodes: new Set(),
     riskMode: 'balanced',
+    betStyle: 'legal',
     search: '',
     lastResult: null
   };
@@ -1855,7 +1856,7 @@
       const res = await fetch('/api/tahmin-builder', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ matches: selectedObjs, riskMode: tbState.riskMode })
+        body: JSON.stringify({ matches: selectedObjs, riskMode: tbState.riskMode, betStyle: tbState.betStyle })
       });
       const json = await res.json();
       if (!json.ok || !Array.isArray(json.items)) {
@@ -1870,12 +1871,15 @@
       tbState.lastResult = json;
       const toneClass = json.comboScore >= 70 ? 'is-safe' : json.comboScore >= 52 ? 'is-mid' : 'is-high';
 
+      const isMulti = json.betStyle === 'multi';
+      const oddPrefix = isMulti ? '~' : '';
+
       resultView.innerHTML = `
         <div class="ca-summary">
           <div class="ca-summary-top">
             <div>
-              <div class="ca-verdict ${toneClass}">${json.items.length} Maçlık ${json.modeLabel} Kombine</div>
-              <div class="ca-sub-metrics">Toplam oran <strong class="mono">${json.totalOdd.toFixed(2)}</strong> · 100 TL kazanç <strong class="mono">${json.payout100.toFixed(2)} TL</strong></div>
+              <div class="ca-verdict ${toneClass}">${json.items.length} Maçlık ${json.modeLabel} · ${isMulti ? 'Aynı Maç Kombine' : 'Yasal Bülten'}</div>
+              <div class="ca-sub-metrics">${isMulti ? 'Tahmini toplam oran' : 'Toplam oran'} <strong class="mono">${oddPrefix}${json.totalOdd.toFixed(2)}</strong> · 100 TL kazanç <strong class="mono">${oddPrefix}${json.payout100.toFixed(2)} TL</strong></div>
             </div>
             <div class="ca-score-pill ${toneClass} mono">${json.comboScore}/100</div>
           </div>
@@ -1886,30 +1890,40 @@
           </div>
         </div>
         <div class="ca-legs-list">
-          ${json.items.map(it => `
-            <div class="ca-leg-card">
-              <div class="ca-leg-head">
-                <span class="ca-leg-match">${it.home} - ${it.away}</span>
-                <span class="ca-risk-badge is-safe">Güven ${it.pick.confidence}/100</span>
-              </div>
-              <div class="tb-leg-league">${it.league} · ${it.time}</div>
-              <div class="tb-pick-banner">
-                <div>
-                  <span class="tb-pick-kicker">Önerilen tahmin</span>
-                  <strong class="tb-pick-main">${it.pick.label}</strong>
+          ${json.items.map(it => {
+            const legsChips = (it.isMultiCombo && Array.isArray(it.pick.legs))
+              ? `<div class="tb-multi-chips">${it.pick.legs.map(lg => `<span class="tb-mchip">${lg}</span>`).join('<span class="tb-mplus">+</span>')}</div>`
+              : '';
+            const extraComboHint = (!it.isMultiCombo && it.sameMatchCombo)
+              ? `<div class="tb-alt-line">Aynı maç kombine fikri: <strong>${it.sameMatchCombo.label}</strong> (<span class="mono">~${Number(it.sameMatchCombo.estimatedOdd).toFixed(2)}</span>)</div>`
+              : '';
+            return `
+              <div class="ca-leg-card">
+                <div class="ca-leg-head">
+                  <span class="ca-leg-match">${it.home} - ${it.away}</span>
+                  <span class="ca-risk-badge is-safe">Güven ${it.pick.confidence}/100</span>
                 </div>
-                <span class="tb-pick-odd mono">${Number(it.pick.odd).toFixed(2)}</span>
+                <div class="tb-leg-league">${it.league} · ${it.time}</div>
+                <div class="tb-pick-banner">
+                  <div>
+                    <span class="tb-pick-kicker">${it.isMultiCombo ? 'Aynı maç kombine (2–3 tercih)' : 'Önerilen yasal tahmin'}</span>
+                    <strong class="tb-pick-main">${it.pick.label}</strong>
+                    ${legsChips}
+                  </div>
+                  <span class="tb-pick-odd mono">${it.pick.isEstimated ? '~' : ''}${Number(it.pick.odd).toFixed(2)}</span>
+                </div>
+                ${it.alternative ? `<div class="tb-alt-line">${it.isMultiCombo ? 'Yasal tek tercih:' : 'Alternatif:'} <strong>${it.alternative.label}</strong> (<span class="mono">${Number(it.alternative.odd).toFixed(2)}</span>) · Beklenen gol: <span class="mono">${it.expectedGoals}</span></div>` : ''}
+                ${extraComboHint}
+                <div class="tb-deep-grid">
+                  <div class="tb-deep-row"><strong>Neden bu tahmin:</strong> ${it.analysis.why}</div>
+                  <div class="tb-deep-row"><strong>Lig & Puan İhtiyacı:</strong> ${it.analysis.leagueInfo}</div>
+                  <div class="tb-deep-row"><strong>Son Maç Formu:</strong> ${it.analysis.formInfo}</div>
+                  <div class="tb-deep-row"><strong>Oyuncu & Kadro:</strong> ${it.analysis.playerInfo}</div>
+                  ${it.analysis.liveInfo ? `<div class="tb-deep-row is-live-row"><strong>Canlı Akış:</strong> ${it.analysis.liveInfo}</div>` : ''}
+                </div>
               </div>
-              ${it.alternative ? `<div class="tb-alt-line">Alternatif: <strong>${it.alternative.label}</strong> (<span class="mono">${Number(it.alternative.odd).toFixed(2)}</span>) · Beklenen gol: <span class="mono">${it.expectedGoals}</span></div>` : ''}
-              <div class="tb-deep-grid">
-                <div class="tb-deep-row"><strong>Neden bu tahmin:</strong> ${it.analysis.why}</div>
-                <div class="tb-deep-row"><strong>Lig & Puan İhtiyacı:</strong> ${it.analysis.leagueInfo}</div>
-                <div class="tb-deep-row"><strong>Son Maç Formu:</strong> ${it.analysis.formInfo}</div>
-                <div class="tb-deep-row"><strong>Oyuncu & Kadro:</strong> ${it.analysis.playerInfo}</div>
-                ${it.analysis.liveInfo ? `<div class="tb-deep-row is-live-row"><strong>Canlı Akış:</strong> ${it.analysis.liveInfo}</div>` : ''}
-              </div>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       `;
 
@@ -2404,11 +2418,18 @@
     renderBuilderSelectionUI();
   });
 
+  document.getElementById('tbBetStyles')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-tb-style]');
+    if (!btn) return;
+    tbState.betStyle = btn.dataset.tbStyle;
+    document.querySelectorAll('#tbBetStyles .tb-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+  });
+
   document.getElementById('tbRiskModes')?.addEventListener('click', e => {
     const btn = e.target.closest('[data-tb-mode]');
     if (!btn) return;
     tbState.riskMode = btn.dataset.tbMode;
-    document.querySelectorAll('.tb-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('#tbRiskModes .tb-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
   });
 
   document.getElementById('tbModalBody')?.addEventListener('click', e => {

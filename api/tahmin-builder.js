@@ -235,7 +235,121 @@ function parseEspnDeepContext(sum, leagueEntries, homeName, awayName) {
   return out;
 }
 
-function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode) {
+function buildSameMatchCombo(match, markets, deep, expectedGoals, riskMode) {
+  const { ms, cs, ou, kg } = markets;
+  const hs = deep?.homeStanding;
+  const as = deep?.awayStanding;
+  const hf = deep?.homeForm;
+  const af = deep?.awayForm;
+
+  const m1 = Number(ms['1']) || null;
+  const m2 = Number(ms['2']) || null;
+  const cs10 = Number(cs['1-0']) || (m1 ? Number((1 + (m1 - 1) * 0.42).toFixed(2)) : null);
+  const cs02 = Number(cs['0-2']) || (m2 ? Number((1 + (m2 - 1) * 0.42).toFixed(2)) : null);
+  const u15 = Number(ou['1.5Ü']) || 1.24;
+  const u25 = Number(ou['2.5Ü']) || 1.78;
+  const a25 = Number(ou['2.5A']) || 1.85;
+  const kgv = Number(kg['Var']) || 1.72;
+  const kgy = Number(kg['Yok']) || 1.92;
+
+  const rankDiff = (hs && as) ? (as.rank - hs.rank) : 0;
+  const homeFav = Boolean(m1 && (!m2 || m1 <= m2));
+  const strongHome = Boolean(m1 && m1 <= 1.78) || rankDiff >= 4;
+  const strongAway = Boolean(m2 && m2 <= 1.82) || rankDiff <= -4;
+  const highGoals = expectedGoals >= 2.60 || (hf && af && ((hf.over25Rate + af.over25Rate) / 2) >= 60);
+  const bttsLikely = (kgv && kgv <= 1.72) || (hf && af && ((hf.bttsRate + af.bttsRate) / 2) >= 55);
+  const lowGoals = expectedGoals <= 2.18 || (a25 && a25 <= 1.68);
+
+  // Korelasyon düzeltmeli tahmini aynı maç kombine oranı (bağımsız çarpımdan %14-20 iskonto)
+  const estOdd = (arr, corrFactor = 0.84) => {
+    const raw = arr.reduce((a, b) => a * (Number(b) || 1.3), 1);
+    return Number(Math.max(1.45, raw * corrFactor).toFixed(2));
+  };
+
+  let legs = [];
+  let oddEst = 1.85;
+  let why = '';
+
+  if (strongHome) {
+    if (lowGoals) {
+      legs = riskMode === 'high' ? ['MS 1', 'KG Yok'] : ['1X', '2.5 Alt'];
+      oddEst = riskMode === 'high' ? estOdd([m1 || 1.6, kgy], 0.82) : estOdd([cs10 || 1.25, a25], 0.86);
+      why = `${match.home} iç sahada oyunu kontrol edip pozisyon vermeden sonuca gitmeye yakın.`;
+    } else if (bttsLikely && highGoals) {
+      legs = riskMode === 'high'
+        ? ['MS 1', 'KG Var', '2.5 Üst']
+        : riskMode === 'banko'
+          ? ['1X', '1.5 Üst']
+          : ['1X', '2.5 Üst'];
+      oddEst = riskMode === 'high'
+        ? estOdd([m1 || 1.65, kgv, u25], 0.72)
+        : riskMode === 'banko'
+          ? estOdd([cs10 || 1.22, u15], 0.88)
+          : estOdd([cs10 || 1.24, u25], 0.85);
+      why = `${match.home} kaybetmemeye yakın ama iki ekip de skor üretiyor; taraf güvencesiyle gol barajı birleştirildi.`;
+    } else {
+      legs = riskMode === 'high' ? ['MS 1', '2.5 Üst'] : ['MS 1', '1.5 Üst'];
+      oddEst = riskMode === 'high' ? estOdd([m1 || 1.65, u25], 0.82) : estOdd([m1 || 1.65, u15], 0.88);
+      why = `${match.home} galibiyetiyle birlikte maçın en az 2–3 gole taşınması bekleniyor.`;
+    }
+  } else if (strongAway) {
+    if (lowGoals) {
+      legs = riskMode === 'high' ? ['MS 2', 'KG Yok'] : ['X2', '2.5 Alt'];
+      oddEst = riskMode === 'high' ? estOdd([m2 || 1.7, kgy], 0.82) : estOdd([cs02 || 1.28, a25], 0.86);
+      why = `${match.away} deplasmanda disiplinli savunmayla kontrollü galibiyete yakın.`;
+    } else if (bttsLikely && highGoals) {
+      legs = riskMode === 'high'
+        ? ['MS 2', 'KG Var', '2.5 Üst']
+        : riskMode === 'banko'
+          ? ['X2', '1.5 Üst']
+          : ['X2', '2.5 Üst'];
+      oddEst = riskMode === 'high'
+        ? estOdd([m2 || 1.75, kgv, u25], 0.72)
+        : riskMode === 'banko'
+          ? estOdd([cs02 || 1.26, u15], 0.88)
+          : estOdd([cs02 || 1.28, u25], 0.85);
+      why = `${match.away} form ve kadro üstünlüğüyle öne çıkarken yüksek tempolu bir karşılaşma bekleniyor.`;
+    } else {
+      legs = riskMode === 'high' ? ['MS 2', '2.5 Üst'] : ['X2', '1.5 Üst'];
+      oddEst = riskMode === 'high' ? estOdd([m2 || 1.75, u25], 0.82) : estOdd([cs02 || 1.26, u15], 0.88);
+      why = `${match.away} deplasmanda yenilmeden en az 2 gollü bir maça imza atmaya yakın.`;
+    }
+  } else {
+    // Dengeli maç
+    const sideDc = homeFav ? '1X' : 'X2';
+    const sideOdd = homeFav ? (cs10 || 1.35) : (cs02 || 1.35);
+    if (highGoals && bttsLikely) {
+      legs = riskMode === 'high'
+        ? [sideDc, 'KG Var', '2.5 Üst']
+        : riskMode === 'banko'
+          ? [sideDc, '1.5 Üst']
+          : ['KG Var', '2.5 Üst'];
+      oddEst = riskMode === 'high'
+        ? estOdd([sideOdd, kgv, u25], 0.74)
+        : riskMode === 'banko'
+          ? estOdd([sideOdd, u15], 0.88)
+          : estOdd([kgv, u25], 0.80);
+      why = `Dengeli ama karşılıklı gol potansiyeli yüksek eşleşmede gol odaklı çoklu kombine en mantıklı yol.`;
+    } else if (lowGoals) {
+      legs = [sideDc, '2.5 Alt'];
+      oddEst = estOdd([sideOdd, a25], 0.86);
+      why = `Düşük tempolu ve ortada geçen maçta çifte şans + 2.5 Alt kombinasyonu riski dengeliyor.`;
+    } else {
+      legs = riskMode === 'high' ? [sideDc, 'KG Var'] : [sideDc, '1.5 Üst'];
+      oddEst = riskMode === 'high' ? estOdd([sideOdd, kgv], 0.84) : estOdd([sideOdd, u15], 0.88);
+      why = `Güç dengesi yakın maçta ${sideDc} güvencesiyle gol seçeneği birleştirildi.`;
+    }
+  }
+
+  return {
+    label: legs.join(' + '),
+    legs,
+    estimatedOdd: oddEst,
+    why
+  };
+}
+
+function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle = 'legal') {
   const { ms, cs, ou, kg, combo, teamGoals } = markets;
   const candidates = [];
 
@@ -387,6 +501,9 @@ function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode) {
     liveInfo = `Canlı skor ${match.liveScore.home}-${match.liveScore.away}${match.minute ? ` (${match.minute}')` : ''}${extra ? ' · ' + extra : ''}`;
   }
 
+  const sameMatchCombo = buildSameMatchCombo(match, markets, deep, expectedGoals, riskMode);
+  const useMulti = betStyle === 'multi';
+
   return {
     matchId: 600000 + Number(match.iddaaCode || Math.floor(Math.random() * 90000)),
     iddaaCode: match.iddaaCode,
@@ -394,11 +511,28 @@ function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode) {
     away: match.away,
     league: match.country ? `${match.country} · ${match.league}` : match.league,
     time: match.isLive ? 'Canlı' : (match.time || ''),
-    pick: { label: best.label, odd: best.odd, rule: best.rule, confidence: best.score },
+    isMultiCombo: useMulti,
+    pick: useMulti
+      ? {
+          label: sameMatchCombo.label,
+          legs: sameMatchCombo.legs,
+          odd: sameMatchCombo.estimatedOdd,
+          isEstimated: true,
+          rule: 'CUSTOM',
+          confidence: Math.max(48, Math.min(88, best.score - (sameMatchCombo.legs.length === 3 ? 10 : 5)))
+        }
+      : {
+          label: best.label,
+          odd: best.odd,
+          isEstimated: false,
+          rule: best.rule,
+          confidence: best.score
+        },
+    sameMatchCombo,
     alternative: alt ? { label: alt.label, odd: alt.odd, rule: alt.rule } : null,
     expectedGoals,
     analysis: {
-      why: best.rationale,
+      why: useMulti ? sameMatchCombo.why : best.rationale,
       leagueInfo,
       formInfo,
       playerInfo,
@@ -490,6 +624,7 @@ module.exports = async function handler(req, res) {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
       const selected = Array.isArray(body.matches) ? body.matches.slice(0, 12) : [];
       const riskMode = ['banko', 'balanced', 'high'].includes(body.riskMode) ? body.riskMode : 'balanced';
+      const betStyle = body.betStyle === 'multi' ? 'multi' : 'legal';
 
       if (selected.length === 0) {
         return res.status(200).json({ ok: false, error: 'Kombine üretmek için en az 1 maç seçmelisin.' });
@@ -525,7 +660,7 @@ module.exports = async function handler(req, res) {
         ]);
 
         const deep = parseEspnDeepContext(espnSum, leagueEntries, m.home, m.away);
-        return buildDeepPickForMatch(m, markets, deep, fsLive, riskMode);
+        return buildDeepPickForMatch(m, markets, deep, fsLive, riskMode, betStyle);
       }));
 
       const totalOdd = Number(results.reduce((acc, r) => acc * (r.pick.odd || 1), 1).toFixed(2));
@@ -533,15 +668,18 @@ module.exports = async function handler(req, res) {
       const comboScore = Math.max(25, Math.min(95, avgConf - Math.max(0, (results.length - 3) * 3)));
 
       const modeLabel = riskMode === 'banko' ? 'Banko (Güvenli)' : riskMode === 'high' ? 'Yüksek Oran' : 'Dengeli';
+      const styleLabel = betStyle === 'multi' ? 'Aynı Maç Kombine (2–3 Tercih)' : 'Yasal Bülten (Tek Tercih)';
 
       return res.status(200).json({
         ok: true,
         riskMode,
+        betStyle,
         modeLabel,
+        styleLabel,
         totalOdd,
         comboScore,
         payout100: Number((totalOdd * 100).toFixed(2)),
-        summary: `Seçtiğin ${results.length} maç için ${modeLabel} stratejiyle lig durumu, puan ihtiyacı, son 5 maç formu ve oyuncu gol/asist verileri taranarak en mantıklı kombine oluşturuldu.`,
+        summary: `Seçtiğin ${results.length} maç için ${styleLabel} · ${modeLabel} stratejiyle lig durumu, puan ihtiyacı, son 5 maç formu ve oyuncu verileri taranarak en mantıklı kombine oluşturuldu.${betStyle === 'multi' ? ' (Aynı maç kombine oranları yurt dışı piyasasına göre tahmini hesaplanmıştır.)' : ''}`,
         items: results
       });
     }

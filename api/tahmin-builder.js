@@ -619,8 +619,11 @@ module.exports = async function handler(req, res) {
 
       for (const mk of mkMatches) {
         if (mk.state === 'post') continue; // Bitmiş maçlar seçilemesin
-        const code = mk.iddaaCode ? Number(mk.iddaaCode) : null;
-        if (!code || !iddaaSet.has(code)) continue;
+        const isLive = mk.state === 'live';
+        const code = mk.iddaaCode ? Number(mk.iddaaCode) : Number(String(mk.id || '').replace(/\D/g, '').slice(-7)) || null;
+        // Canlı maçlarda gol/VAR anında iddaa oranı geçici askıya alınsa bile maç Builder listesinde kalsın!
+        if (!isLive && (!code || !iddaaSet.has(code))) continue;
+        if (!code) continue;
 
         const comp = mkComps[mk.competitionId] || {};
         const league = comp.name || '';
@@ -629,7 +632,6 @@ module.exports = async function handler(req, res) {
         const away = mk.awayTeam?.name || '';
         if (!home || !away) continue;
 
-        const isLive = mk.state === 'live';
         const d = new Date(mk.mstUtc + 3 * 3600 * 1000);
         const timeStr = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 

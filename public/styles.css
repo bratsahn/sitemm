@@ -1,19 +1,20 @@
 :root {
-  --bg: #111110;
-  --surface: #181816;
-  --surface-2: #21211e;
-  --surface-hover: #282824;
-  --border: rgba(238, 237, 233, 0.08);
-  --border-strong: rgba(238, 237, 233, 0.14);
-  --text: #eeede9;
-  --text-2: #a8a69e;
-  --text-3: #6e6c65;
-  --accent: #22a559;
-  --accent-soft: rgba(34, 165, 89, 0.12);
-  --danger: #d9534f;
-  --danger-soft: rgba(217, 83, 79, 0.12);
-  --amber: #d49b38;
-  --amber-soft: rgba(212, 155, 56, 0.12);
+  --bg: #0b0d0f;
+  --bg-elev: #0f1215;
+  --surface: #13161a;
+  --surface-2: #191d22;
+  --surface-hover: #20252b;
+  --border: rgba(236, 240, 245, 0.08);
+  --border-strong: rgba(236, 240, 245, 0.16);
+  --text: #f1f3f5;
+  --text-2: #9ba3ae;
+  --text-3: #646d78;
+  --accent: #1fb45c;
+  --accent-soft: rgba(31, 180, 92, 0.13);
+  --danger: #e05252;
+  --danger-soft: rgba(224, 82, 82, 0.13);
+  --amber: #d8a94a;
+  --amber-soft: rgba(216, 169, 74, 0.13);
   --radius-card: 12px;
   --radius-ctrl: 8px;
 }
@@ -41,7 +42,9 @@ html, body {
 
 /* Üst Bar */
 .topbar {
-  background: var(--bg);
+  background: rgba(11, 13, 15, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
@@ -49,7 +52,7 @@ html, body {
 }
 
 .topbar-inner {
-  max-width: 1360px;
+  max-width: 1380px;
   margin: 0 auto;
   padding: 12px 24px;
   display: flex;
@@ -76,7 +79,7 @@ html, body {
 .brand h1 {
   font-size: 16px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   color: var(--text);
   line-height: 1.2;
 }
@@ -90,11 +93,15 @@ html, body {
 .sync-status {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 12px;
   font-weight: 500;
   color: var(--text-2);
   white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 
 .sync-status .dot {
@@ -112,11 +119,11 @@ html, body {
 /* Özet Şeridi */
 .summary-bar {
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--bg-elev);
 }
 
 .summary-inner {
-  max-width: 1360px;
+  max-width: 1380px;
   margin: 0 auto;
   padding: 10px 24px;
   display: flex;
@@ -2335,17 +2342,82 @@ html, body {
 }
 
 .btn-builder {
-  background: var(--accent);
-  color: #0b160e;
-  border: 1px solid var(--accent);
+  background: var(--text);
+  color: #0b0d0f;
+  border: 1px solid var(--text);
   font-size: 12.5px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 7px;
   cursor: pointer;
   white-space: nowrap;
+  transition: opacity 0.15s, transform 0.12s;
 }
-.btn-builder:hover { filter: brightness(1.06); }
+.btn-builder:hover { opacity: 0.9; }
+.btn-builder:active { transform: scale(0.98); }
+
+/* Ciddi Analiz Kartı İmza Detayları */
+.match-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  transition: border-color 0.15s ease;
+}
+
+.match-card:hover {
+  border-color: var(--border-strong);
+}
+
+.match-card.is-live-card {
+  border-left: 2px solid var(--accent);
+}
+
+.match-head {
+  background: rgba(255, 255, 255, 0.014);
+}
+
+.coupon-panel {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.coupon-header {
+  background: rgba(255, 255, 255, 0.016);
+}
+
+.modal-backdrop {
+  background: rgba(5, 7, 10, 0.80);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.modal-box {
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.tab.active {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.status-text.status-won,
+.status-text.status-winning {
+  background: var(--accent-soft);
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.status-text.status-lost,
+.status-text.status-losing {
+  background: var(--danger-soft);
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.status-text.status-pending {
+  background: rgba(236, 240, 245, 0.04);
+  padding: 2px 7px;
+  border-radius: 5px;
+}
 
 .tb-modal-box {
   max-width: 660px;

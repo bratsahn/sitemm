@@ -2219,8 +2219,10 @@
       const comment = COMMENTS[m.id] || m.injuries;
       const noteText = m.trap ? 'Dikkat' : '';
 
+      const liveCardCls = live.status === 'inprogress' ? ' is-live-card' : '';
+
       return `
-        <article class="match-card">
+        <article class="match-card${liveCardCls}">
           <div class="match-head">
             <div class="match-meta">
               <span class="league-tag">${leagueName}</span>

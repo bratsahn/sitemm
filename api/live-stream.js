@@ -1,4 +1,7 @@
-// Resmi YouTube Canlı Maç Yayını Bulucu (1. Resmi Lig RSS + /streams, 2. Temiz YouTube Live Arama)
+// Resmi YouTube Canlı Maç Yayını Bulucu + Admin Özel Maç Yayın Linkleri (Her türlü link desteklenir)
+const { getJsonKey, setJsonKey } = require('../lib/store');
+const CUSTOM_STREAMS_KEY = 'iddaa_custom_streams_v1';
+
 const HDR_YT = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   'Accept-Language': 'en-US,en;q=0.9',
@@ -146,15 +149,123 @@ async function searchYouTubeLive(query) {
   return results;
 }
 
+function normalizeStreamUrl(rawUrl) {
+  const u = String(rawUrl || '').trim();
+  if (!/^https?:\/\//i.test(u)) return null;
+
+  // YouTube watch / live / youtu.be linklerini embed formatına çevir
+  const ytMatch = u.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (ytMatch) {
+    return {
+      watchUrl: u,
+      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&rel=0`,
+      isYouTube: true
+    };
+  }
+  return {
+    watchUrl: u,
+    embedUrl: u,
+    isYouTube: false
+  };
+}
+
+function customLinkMatches(item, home, away) {
+  const hTok = tokens(home);
+  const aTok = tokens(away);
+  const ih = norm(item.home);
+  const ia = norm(item.away);
+  const hOk = hTok.some(w => ih.includes(w)) || norm(home).includes(ih) || ih.includes(norm(home));
+  const aOk = aTok.some(w => ia.includes(w)) || norm(away).includes(ia) || ia.includes(norm(away));
+  return hOk && aOk;
+}
+
 module.exports = async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-key');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+
+  // ADMIN ÖZEL LİNK EKLEME / SİLME / LİSTELEME (POST)
+  if (req.method === 'POST') {
+    res.setHeader('Cache-Control', 'no-store');
+    const expectedPass = process.env.ADMIN_PASSWORD || 'bratsahn2026';
+    const provided = (req.headers['x-admin-key'] || '').trim();
+    if (!provided || provided !== expectedPass) {
+      return res.status(401).json({ ok: false, error: 'Yetkisiz istek' });
+    }
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      const action = String(body.action || 'add');
+      const list = (await getJsonKey(CUSTOM_STREAMS_KEY, null)) || [];
+
+      if (action === 'list') {
+        return res.status(200).json({ ok: true, links: list });
+      }
+      if (action === 'delete') {
+        const id = String(body.id || '');
+        const next = list.filter(x => x.id !== id);
+        await setJsonKey(CUSTOM_STREAMS_KEY, next, 3 * 86400);
+        return res.status(200).json({ ok: true, links: next });
+      }
+
+      // action === 'add'
+      const home = String(body.home || '').trim().slice(0, 60);
+      const away = String(body.away || '').trim().slice(0, 60);
+      const label = String(body.label || 'Özel Canlı Yayın').trim().slice(0, 40);
+      const parsed = normalizeStreamUrl(body.url);
+      if (!home || !away || !parsed) {
+        return res.status(200).json({ ok: false, error: 'Ev sahibi, deplasman ve geçerli https:// link gerekli.' });
+      }
+
+      const entry = {
+        id: 'cs_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        home,
+        away,
+        label,
+        watchUrl: parsed.watchUrl,
+        embedUrl: parsed.embedUrl,
+        isYouTube: parsed.isYouTube,
+        createdAt: Date.now()
+      };
+      // Aynı maçta eski link varsa yenisiyle değiştir
+      const filtered = list.filter(x => !customLinkMatches(x, home, away));
+      filtered.unshift(entry);
+      if (filtered.length > 50) filtered.length = 50;
+      await setJsonKey(CUSTOM_STREAMS_KEY, filtered, 3 * 86400);
+      return res.status(200).json({ ok: true, entry, links: filtered });
+    } catch (err) {
+      return res.status(200).json({ ok: false, error: err.message || 'Link kayıt hatası' });
+    }
+  }
+
   try {
     const home = (req.query && req.query.home) || '';
     const away = (req.query && req.query.away) || '';
     const league = (req.query && req.query.league) || '';
-    res.setHeader('Cache-Control', 's-maxage=45, stale-while-revalidate=90');
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
 
     if (!home || !away) {
+      return res.status(200).json({ ok: false });
+    }
+
+    // 0. ÖNCELİK: Admin tarafından eklenmiş özel maç yayın linki (YouTube, Twitch, TV sitesi veya herhangi bir https:// link)
+    const customList = (await getJsonKey(CUSTOM_STREAMS_KEY, null)) || [];
+    const customHit = customList.find(item => customLinkMatches(item, home, away));
+    if (customHit) {
+      return res.status(200).json({
+        ok: true,
+        isCustom: true,
+        isYouTube: Boolean(customHit.isYouTube),
+        videoId: null,
+        title: `${customHit.home} - ${customHit.away}`,
+        channel: customHit.label || 'Özel Yayın',
+        verified: true,
+        embedUrl: customHit.embedUrl,
+        watchUrl: customHit.watchUrl
+      });
+    }
+
+    if (req.query && req.query.customOnly === '1') {
       return res.status(200).json({ ok: false });
     }
 

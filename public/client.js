@@ -1525,16 +1525,17 @@
     if (!box) return;
     const live = getEffectiveLive(matchId);
     const data = liveStreamCache[matchId];
-    if (live.status !== 'inprogress') {
+    const allowShow = live.status === 'inprogress' || Boolean(data && data.ok && data.isCustom);
+    if (!allowShow) {
       box.classList.add('hidden');
       box.innerHTML = '';
       return;
     }
 
     if (data === undefined) {
-      if (explicitRequested) {
+      if (explicitRequested && live.status === 'inprogress') {
         box.classList.remove('hidden');
-        box.innerHTML = `<div class="stream-bar"><span class="stream-channel" style="color:var(--text-3);">Resmi YouTube canlı yayını aranıyor...</span></div>`;
+        box.innerHTML = `<div class="stream-bar"><span class="stream-channel" style="color:var(--text-3);">Canlı yayın bağlantısı aranıyor...</span></div>`;
       } else {
         box.classList.add('hidden');
         box.innerHTML = '';
@@ -1543,9 +1544,9 @@
     }
 
     if (!data || !data.ok) {
-      if (explicitRequested) {
+      if (explicitRequested && live.status === 'inprogress') {
         box.classList.remove('hidden');
-        box.innerHTML = `<div class="stream-bar"><span class="stream-channel" style="color:var(--text-3);">Bu maç için resmi YouTube canlı yayını bulunamadı.</span></div>`;
+        box.innerHTML = `<div class="stream-bar"><span class="stream-channel" style="color:var(--text-3);">Bu maç için canlı yayın bağlantısı bulunamadı.</span></div>`;
       } else {
         box.classList.add('hidden');
         box.innerHTML = '';
@@ -1553,16 +1554,19 @@
       return;
     }
 
+    const badgeText = data.isCustom ? ' · Özel yayın' : (data.verified ? ' · Resmi yayın' : '');
+    const extLinkLabel = data.isYouTube === false ? 'Yayını yeni sekmede aç' : "YouTube'da aç";
+
     box.classList.remove('hidden');
     if (expanded) {
       box.innerHTML = `
         <div class="stream-bar">
           <div class="stream-info">
             <span class="live-dot"></span>
-            <span class="stream-channel">${data.channel}${data.verified ? ' · Resmi yayın' : ''}</span>
+            <span class="stream-channel">${data.channel}${badgeText}</span>
           </div>
           <div class="stream-actions">
-            <a href="${data.watchUrl}" target="_blank" rel="noopener noreferrer" class="intl-link">YouTube'da aç &rarr;</a>
+            <a href="${data.watchUrl}" target="_blank" rel="noopener noreferrer" class="intl-link">${extLinkLabel} &rarr;</a>
             <button type="button" class="btn-link" id="btnCloseStream">Yayını kapat</button>
           </div>
         </div>
@@ -1584,9 +1588,12 @@
         <div class="stream-bar">
           <div class="stream-info">
             <span class="live-dot"></span>
-            <span class="stream-channel">${data.channel}${data.verified ? ' · Resmi yayın' : ''}</span>
+            <span class="stream-channel">${data.channel}${badgeText}</span>
           </div>
-          <button type="button" class="btn btn-primary stream-play-btn" id="btnPlayStream">Maçı izle</button>
+          <div class="stream-actions">
+            ${data.isYouTube === false ? `<a href="${data.watchUrl}" target="_blank" rel="noopener noreferrer" class="intl-link">Yeni sekmede aç &rarr;</a>` : ''}
+            <button type="button" class="btn btn-primary stream-play-btn" id="btnPlayStream">Maçı izle</button>
+          </div>
         </div>
       `;
       document.getElementById('btnPlayStream')?.addEventListener('click', () => {
@@ -1598,23 +1605,27 @@
   async function fetchLiveStream(matchId, autoExpand = false) {
     const m = MATCHES.find(x => x.id === matchId) || onDemandMatches.get(matchId);
     const live = getEffectiveLive(matchId);
-    if (!m || live.status !== 'inprogress') return;
+    if (!m || live.status === 'finished') return;
     if (liveStreamCache[matchId] !== undefined) {
       renderLiveStreamBox(matchId, autoExpand, autoExpand);
       return;
     }
-    if (autoExpand) renderLiveStreamBox(matchId, true, true);
+    if (autoExpand && live.status === 'inprogress') renderLiveStreamBox(matchId, true, true);
     try {
       const leagueName = LEAGUE_TR[m.leagueKey] || m.league || '';
-      const url = `/api/live-stream?home=${encodeURIComponent(m.home)}&away=${encodeURIComponent(m.away)}&league=${encodeURIComponent(leagueName)}`;
+      const customOnlyParam = live.status !== 'inprogress' ? '&customOnly=1' : '';
+      const url = `/api/live-stream?home=${encodeURIComponent(m.home)}&away=${encodeURIComponent(m.away)}&league=${encodeURIComponent(leagueName)}${customOnlyParam}`;
       const res = await fetch(url);
       const json = await res.json();
-      liveStreamCache[matchId] = json;
+      // Maç başlamadan özel link bulunmadıysa önbelleğe alma ki maç başlayınca tekrar baksın
+      if (live.status === 'inprogress' || json.ok) {
+        liveStreamCache[matchId] = json;
+      }
       if (state.viewingStatsMatchId === matchId) {
         renderLiveStreamBox(matchId, autoExpand, autoExpand);
       }
     } catch {
-      liveStreamCache[matchId] = { ok: false };
+      if (live.status === 'inprogress') liveStreamCache[matchId] = { ok: false };
       if (state.viewingStatsMatchId === matchId && autoExpand) {
         renderLiveStreamBox(matchId, false, true);
       }

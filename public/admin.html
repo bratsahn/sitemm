@@ -221,9 +221,68 @@
 
     .empty { color: var(--text-3); font-size: 12.5px; padding: 12px 0; }
 
+    .cs-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .cs-form .cs-full { grid-column: 1 / -1; }
+    .cs-input, .cs-select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+    .cs-input:focus, .cs-select:focus { border-color: var(--accent); }
+    .cs-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+    .cs-row-info { min-width: 0; flex: 1; }
+    .cs-row-title { font-weight: 600; color: var(--text); }
+    .cs-row-url {
+      display: block;
+      color: var(--accent);
+      font-size: 11.5px;
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+    .cs-row-url:hover { text-decoration: underline; }
+    .btn-danger-sm {
+      font-family: inherit;
+      font-size: 11.5px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(224, 82, 82, 0.35);
+      background: rgba(224, 82, 82, 0.1);
+      color: var(--danger);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-danger-sm:hover { background: rgba(224, 82, 82, 0.2); }
+    .cs-msg { font-size: 12px; margin-top: 6px; color: var(--accent); }
+    .cs-msg.is-err { color: var(--danger); }
+
     @media (max-width: 760px) {
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       .grid-2 { grid-template-columns: 1fr; }
+      .cs-form { grid-template-columns: 1fr; }
       .wrap { padding: 0 12px; }
     }
   </style>
@@ -306,6 +365,24 @@
       <div class="panel" style="margin-bottom:16px;">
         <h3>Öğrenen model (öz-eğitim kalibrasyonu) <span id="modelMeta" class="feed-meta mono"></span></h3>
         <div id="modelWeightsBox" class="kind-list"></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:16px;">
+        <h3>Maça özel yayın linki ekle <span id="csCountMeta" class="feed-meta mono">0 aktif</span></h3>
+        <form id="customStreamForm" class="cs-form">
+          <div class="cs-full">
+            <select id="csMatchPicker" class="cs-select">
+              <option value="">Bugünün bülteninden hızlı maç seç (veya aşağıya elle yaz)...</option>
+            </select>
+          </div>
+          <input id="csHome" class="cs-input" type="text" placeholder="Ev sahibi (ör. Galatasaray)" required />
+          <input id="csAway" class="cs-input" type="text" placeholder="Deplasman (ör. Fenerbahçe)" required />
+          <input id="csUrl" class="cs-input cs-full" type="url" placeholder="Yayın linki (https://... — YouTube, TRT İzle, Tabii, Twitch vb.)" required />
+          <input id="csLabel" class="cs-input" type="text" placeholder="Etiket (ör. TRT Spor, Canlı Yayın)" value="Özel Canlı Yayın" />
+          <button type="submit" id="btnAddStream" class="btn btn-primary" style="justify-content:center;">Linki ekle</button>
+        </form>
+        <div id="csMsg" class="cs-msg hidden"></div>
+        <div id="customStreamsList" class="kind-list" style="margin-top:10px;"></div>
       </div>
 
       <div class="panel">
@@ -463,11 +540,123 @@
             </tr>
           `).join('');
 
+          renderCustomStreams(json.customStreams || [], json.todayMatches || []);
+
           if (!refreshTimer) {
             refreshTimer = setInterval(loadStats, 10000);
           }
         } catch {}
       }
+
+      function escHtml(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      let lastPickerSig = '';
+      function renderCustomStreams(streams, todayMatches) {
+        const picker = document.getElementById('csMatchPicker');
+        if (picker && Array.isArray(todayMatches)) {
+          const sig = todayMatches.map(m => `${m.home}|${m.away}`).join(';');
+          if (sig !== lastPickerSig) {
+            lastPickerSig = sig;
+            const prevVal = picker.value;
+            picker.innerHTML = '<option value="">Bugünün bülteninden hızlı maç seç (veya aşağıya elle yaz)...</option>' +
+              todayMatches.map((m, idx) =>
+                `<option value="${idx}">${escHtml(m.time ? m.time + ' · ' : '')}${escHtml(m.home)} - ${escHtml(m.away)}${m.league ? ' (' + escHtml(m.league) + ')' : ''}</option>`
+              ).join('');
+            picker._matches = todayMatches;
+            if (prevVal) picker.value = prevVal;
+          }
+        }
+
+        const metaEl = document.getElementById('csCountMeta');
+        if (metaEl) metaEl.textContent = `${streams.length} aktif`;
+
+        const listEl = document.getElementById('customStreamsList');
+        if (!listEl) return;
+        if (!streams.length) {
+          listEl.innerHTML = '<div class="empty">Henüz özel yayın linki eklenmedi. Eklediğin linkler sitede "Maçı izle" bölümünde görünür.</div>';
+          return;
+        }
+
+        listEl.innerHTML = streams.map(item => `
+          <div class="cs-row">
+            <div class="cs-row-info">
+              <div class="cs-row-title">${escHtml(item.home)} - ${escHtml(item.away)} <span class="feed-meta">· ${escHtml(item.label || 'Özel Yayın')}</span></div>
+              <a href="${escHtml(item.watchUrl)}" target="_blank" rel="noopener noreferrer" class="cs-row-url mono">${escHtml(item.watchUrl)}</a>
+            </div>
+            <button type="button" class="btn-danger-sm" data-del-stream="${escHtml(item.id)}">Sil</button>
+          </div>
+        `).join('');
+
+        listEl.querySelectorAll('[data-del-stream]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.delStream;
+            btn.disabled = true;
+            btn.textContent = '...';
+            try {
+              await fetch('/api/live-stream', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+                body: JSON.stringify({ action: 'delete', id })
+              });
+              await loadStats();
+            } catch {
+              btn.disabled = false;
+              btn.textContent = 'Sil';
+            }
+          });
+        });
+      }
+
+      document.getElementById('csMatchPicker')?.addEventListener('change', e => {
+        const picker = e.target;
+        const idx = Number(picker.value);
+        const list = picker._matches || [];
+        if (picker.value !== '' && list[idx]) {
+          document.getElementById('csHome').value = list[idx].home || '';
+          document.getElementById('csAway').value = list[idx].away || '';
+        }
+      });
+
+      document.getElementById('customStreamForm')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const home = document.getElementById('csHome').value.trim();
+        const away = document.getElementById('csAway').value.trim();
+        const url = document.getElementById('csUrl').value.trim();
+        const label = document.getElementById('csLabel').value.trim() || 'Özel Canlı Yayın';
+        const btn = document.getElementById('btnAddStream');
+        const msgEl = document.getElementById('csMsg');
+
+        btn.disabled = true;
+        btn.textContent = 'Kaydediliyor...';
+        msgEl.classList.add('hidden');
+        try {
+          const res = await fetch('/api/live-stream', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+            body: JSON.stringify({ action: 'add', home, away, url, label })
+          });
+          const json = await res.json();
+          if (json.ok) {
+            document.getElementById('csUrl').value = '';
+            msgEl.textContent = `${home} - ${away} için yayın linki eklendi.`;
+            msgEl.classList.remove('hidden', 'is-err');
+            await loadStats();
+          } else {
+            msgEl.textContent = json.error || 'Link eklenemedi.';
+            msgEl.classList.remove('hidden');
+            msgEl.classList.add('is-err');
+          }
+        } catch {
+          msgEl.textContent = 'Bağlantı hatası, tekrar dene.';
+          msgEl.classList.remove('hidden');
+          msgEl.classList.add('is-err');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Linki ekle';
+        }
+      });
 
       document.getElementById('loginForm').addEventListener('submit', e => {
         e.preventDefault();

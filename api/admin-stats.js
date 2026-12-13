@@ -23,10 +23,11 @@ module.exports = async function handler(req, res) {
   try {
     const today = getIstanbulDateStr(0);
     const forceTrain = req.query && req.query.train === '1';
-    const [metrics, dayStore, learnedModel] = await Promise.all([
+    const [metrics, dayStore, learnedModel, customStreams] = await Promise.all([
       getJsonKey(`iddaa_metrics_v1:${today}`, null),
       getDayStore(today),
-      forceTrain ? trainModelFromHistory() : getLearnedModel(false)
+      forceTrain ? trainModelFromHistory() : getLearnedModel(false),
+      getJsonKey('iddaa_custom_streams_v1', [])
     ]);
 
     const m = metrics || {
@@ -109,7 +110,9 @@ module.exports = async function handler(req, res) {
       },
       recentNotifs: m.recentNotifs || [],
       weekDays,
-      learnedModel: learnedModel || null
+      learnedModel: learnedModel || null,
+      customStreams: Array.isArray(customStreams) ? customStreams : [],
+      todayMatches: matches.slice(0, 60).map(x => ({ home: x.home, away: x.away, league: x.league, time: x.time }))
     });
   } catch (err) {
     return res.status(200).json({ ok: false, error: err.message || 'İstatistik okuma hatası' });

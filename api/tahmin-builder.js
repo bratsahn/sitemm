@@ -60,7 +60,8 @@ function extractAllMarkets(markets, isLive) {
       if (g('0-2')) cs['0-2'] = g('0-2');
     }
     if ((isLive && m.st === 14) || (!isLive && m.t === 2 && m.st === 101)) {
-      if (m.sov === '1.5' || m.sov === '2.5' || m.sov === '3.5') {
+      const sovNum = Number(m.sov);
+      if (Number.isFinite(sovNum) && sovNum >= 0.5 && sovNum <= 10.5) {
         if (g('Alt')) ou[`${m.sov}A`] = g('Alt');
         if (g('Üst')) ou[`${m.sov}Ü`] = g('Üst');
       }
@@ -475,22 +476,44 @@ function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle 
     addCand('MS 2 ve 1.5 Üst', combo['2&1.5Ü'], 'MS2_15U', 12 + (expectedGoals >= 2.5 ? 10 : 0) + (rankDiff <= -4 ? 8 : 0), `${match.away} deplasman galibiyetiyle birlikte gollü bir senaryo öne çıkıyor.`);
   }
 
-  // 2. Gol Barajları (1.5 Üst, 2.5 Üst, 2.5 Alt, 3.5 Üst, KG Var/Yok)
-  if (ou['1.5Ü'] && (!match.isLive || liveTot <= 1)) {
-    addCand('1.5 Üst', ou['1.5Ü'], 'OU_15_U', 16 + (expectedGoals >= 2.3 ? 8 : 0), `Beklenen gol ortalaması (${expectedGoals}) en az 2 gol barajını rahatlıkla destekliyor.`);
-  }
-  if (ou['2.5Ü'] && (!match.isLive || liveTot <= 2)) {
-    let bonus = 8 + (expectedGoals >= 2.85 ? 14 : expectedGoals >= 2.55 ? 8 : -4);
-    if (hf && af && ((hf.over25Rate + af.over25Rate) / 2) >= 60) bonus += 8;
-    addCand('2.5 Üst', ou['2.5Ü'], 'OU_25_U', bonus, `İki ekibin gol üretimi ve son 5 maç temposu 2.5 üst barajını destekliyor (beklenen gol: ${expectedGoals}).`);
-  }
-  if (ou['2.5A'] && (!match.isLive || liveTot <= 1)) {
-    let bonus = 8 + (expectedGoals <= 2.15 ? 14 : expectedGoals <= 2.35 ? 6 : -6);
-    if (hf && af && ((hf.over25Rate + af.over25Rate) / 2) <= 40) bonus += 8;
-    addCand('2.5 Alt', ou['2.5A'], 'OU_25_A', bonus, `Savunma öncelikli ve kontrollü oyun yapısı nedeniyle düşük skor bekleniyor (beklenen gol: ${expectedGoals}).`);
-  }
-  if (ou['3.5Ü'] && (!match.isLive || liveTot <= 3) && (expectedGoals >= 3.1 || (match.isLive && liveTot >= 2))) {
-    addCand('3.5 Üst', ou['3.5Ü'], 'OU_35_U', 12, `Yüksek hücum temposu ve mevcut skor akışı nedeniyle 4+ gol sürpriz değil.`);
+  // 2. Gol Barajları — Canlıda 4.5 / 5.5 / 6.5 / 7.5+ dahil TÜM açık barajları tara, mevcut skorun altındakileri kesinlikle ele!
+  for (const [k, oddVal] of Object.entries(ou || {})) {
+    const isOver = k.endsWith('Ü');
+    const isUnder = k.endsWith('A');
+    if (!isOver && !isUnder) continue;
+    const line = Number(k.slice(0, -1));
+    if (!Number.isFinite(line)) continue;
+    // Canlıda zaten geçilmiş barajları (ör. 1-5 skorda 1.5/2.5/3.5/4.5/5.5) ASLA önerme!
+    if (match.isLive && line <= liveTot) continue;
+
+    const ruleKey = `OU_${String(line).replace('.', '')}_${isOver ? 'U' : 'A'}`;
+    if (isOver) {
+      let bonus = 10;
+      if (match.isLive) {
+        // Canlıda bir sonraki gol barajı (ör. 1-5'te 6.5 Üst) en mantıklı canlı gol seçeneği
+        bonus = (line === liveTot + 0.5) ? 16 : (line === liveTot + 1.5 ? 8 : -2);
+      } else {
+        if (line === 1.5) bonus = 16 + (expectedGoals >= 2.3 ? 8 : 0);
+        else if (line === 2.5) bonus = 8 + (expectedGoals >= 2.85 ? 14 : expectedGoals >= 2.55 ? 8 : -4) + (hf && af && ((hf.over25Rate + af.over25Rate) / 2) >= 60 ? 8 : 0);
+        else if (line === 3.5) bonus = expectedGoals >= 3.1 ? 10 : -8;
+        else bonus = -10;
+      }
+      addCand(`${line} Üst`, oddVal, ruleKey, bonus, match.isLive
+        ? `Canlı ${lhLive}-${laLive} skor akışına göre kalan sürede en az 1 gol daha (${line} Üst) öne çıkıyor.`
+        : `Takımların gol üretimi ve son 5 maç temposu ${line} üst barajını destekliyor (beklenen gol: ${expectedGoals}).`);
+    } else if (isUnder) {
+      let bonus = 8;
+      if (match.isLive) {
+        bonus = (line === liveTot + 0.5 || line === liveTot + 1.5) ? 12 : -4;
+      } else {
+        if (line === 2.5) bonus = 8 + (expectedGoals <= 2.15 ? 14 : expectedGoals <= 2.35 ? 6 : -6) + (hf && af && ((hf.over25Rate + af.over25Rate) / 2) <= 40 ? 8 : 0);
+        else if (line === 3.5) bonus = expectedGoals <= 2.4 ? 10 : -4;
+        else bonus = -8;
+      }
+      addCand(`${line} Alt`, oddVal, ruleKey, bonus, match.isLive
+        ? `Canlı ${lhLive}-${laLive} skoru sonrası oyunun dengelenmesiyle ${line} Alt güvenli görünüyor.`
+        : `Savunma öncelikli ve kontrollü oyun yapısı nedeniyle ${line} alt mantıklı (beklenen gol: ${expectedGoals}).`);
+    }
   }
   if (kg['Var'] && !liveBothScored) {
     let bonus = 10 + (expectedGoals >= 2.65 ? 10 : 0);
@@ -508,13 +531,26 @@ function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle 
   }
 
   candidates.sort((a, b) => b.score - a.score);
-  const best = candidates[0] || {
-    label: '1.5 Üst',
-    odd: 1.30,
-    rule: 'OU_15_U',
-    score: 55,
-    rationale: 'Oranlar kısıtlı olduğu için en dengeli gol tercihi seçildi.'
-  };
+  let fallbackPick;
+  if (match.isLive) {
+    const nextLine = liveTot + 0.5;
+    fallbackPick = {
+      label: `${nextLine} Üst`,
+      odd: Number(ou[`${nextLine}Ü`]) || 1.45,
+      rule: `OU_${String(nextLine).replace('.', '')}_U`,
+      score: 58,
+      rationale: `Canlı ${lhLive}-${laLive} skoru dikkate alınarak mevcut skorun bir üst gol barajı (${nextLine} Üst) seçildi.`
+    };
+  } else {
+    fallbackPick = {
+      label: '1.5 Üst',
+      odd: Number(ou['1.5Ü']) || 1.30,
+      rule: 'OU_15_U',
+      score: 55,
+      rationale: 'Oranlar kısıtlı olduğu için en dengeli gol tercihi seçildi.'
+    };
+  }
+  const best = candidates[0] || fallbackPick;
   const alt = candidates.find(c => c.rule !== best.rule) || null;
 
   // Ağır Analiz Raporu Kartı Metinleri

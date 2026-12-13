@@ -38,6 +38,20 @@ window.BetEvaluator = (function () {
       return cond ? { state: 'WINNING', label: 'Tutuyor' } : { state: 'LOSING', label: 'Yatıyor' };
     };
 
+    // Dinamik Alt/Üst kuralı (0.5'ten 10.5'e kadar tüm canlı gol barajları: OU_65_U, OU_55_A vb.)
+    const dynOu = String(rule || '').match(/^OU_(\d+)_([UA])$/);
+    if (dynOu) {
+      const line = Number(dynOu[1]) / 10;
+      const isOver = dynOu[2] === 'U';
+      if (isOver) {
+        if (total > line) return { state: 'WON', label: 'TUTTU' };
+        return finished ? { state: 'LOST', label: 'YATTI' } : { state: 'LOSING', label: 'Yatıyor' };
+      } else {
+        if (total > line) return { state: 'LOST', label: 'YATTI' };
+        return finished ? { state: 'WON', label: 'TUTTU' } : { state: 'WINNING', label: 'Tutuyor' };
+      }
+    }
+
     switch (rule) {
       // Maç Sonucu
       case 'MS_1': return finalize(h > a);

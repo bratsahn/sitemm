@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#141413"/>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="rgba(238,237,233,0.14)" stroke-width="1.5"/>
+  <!-- Minimal pitch midfield arc & precision target -->
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#22a559" stroke-width="2" stroke-opacity="0.32"/>
+  <!-- Crisp geometric A + T / upward signal mark -->
+  <path d="M18 46 L29.5 18 L34.5 18 L46 46 H39.6 L37 39.2 H27 L24.4 46 Z M29 33.8 H35 L32 25.4 Z" fill="#eeede9"/>
+  <!-- Pitch green precision pulse dot -->
+  <circle cx="48" cy="18" r="5" fill="#22a559"/>
+</svg>

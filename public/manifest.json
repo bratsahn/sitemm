@@ -1,9 +1,22 @@
 {
-  "name": "İddaa Bülten — Canlı Takip",
-  "short_name": "İddaa Bülten",
+  "name": "aitahminci — Canlı Maç Takip ve Analiz",
+  "short_name": "aitahminci",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#111110",
   "theme_color": "#111110",
-  "lang": "tr"
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
 }

@@ -8,7 +8,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'İddaa Bülten', body: 'Favori maçında yeni bir gelişme var.', tag: 'iddaa_push', url: '/' };
+  let data = { title: 'aitahminci', body: 'Favori maçında yeni bir gelişme var.', tag: 'iddaa_push', url: '/' };
   try {
     if (event.data) {
       const parsed = event.data.json();

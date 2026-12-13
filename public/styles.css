@@ -2320,6 +2320,14 @@ html, body {
 }
 
 /* ==================== TAHMİN BUILDER ==================== */
+.brand-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  display: block;
+  flex-shrink: 0;
+}
+
 .topbar-right {
   display: flex;
   align-items: center;

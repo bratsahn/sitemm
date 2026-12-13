@@ -1,6 +1,6 @@
 // Admin Panel İstatistik API'si (Şifre korumalı — ADMIN_PASSWORD env veya varsayılan şifre)
 const { isPersistentConfigured, getDayStore, getJsonKey } = require('../lib/store');
-const { getLearnedModel } = require('../lib/learner');
+const { getLearnedModel, trainModelFromHistory } = require('../lib/learner');
 
 function getIstanbulDateStr(offsetDays = 0) {
   // Bülten günü 03:00 İstanbul'da (UTC 00:00) yenilenir
@@ -22,10 +22,11 @@ module.exports = async function handler(req, res) {
 
   try {
     const today = getIstanbulDateStr(0);
+    const forceTrain = req.query && req.query.train === '1';
     const [metrics, dayStore, learnedModel] = await Promise.all([
       getJsonKey(`iddaa_metrics_v1:${today}`, null),
       getDayStore(today),
-      getLearnedModel(false)
+      forceTrain ? trainModelFromHistory() : getLearnedModel(false)
     ]);
 
     const m = metrics || {

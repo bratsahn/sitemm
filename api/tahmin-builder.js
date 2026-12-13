@@ -530,16 +530,20 @@ function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle 
     addCand('Dep 1.5 Üst', teamGoals['Dep 1.5Ü'], 'DEP_15_U', 12, `${match.away} deplasmanda ${as.gfAvg} gol ortalamasıyla etkili.`);
   }
 
+  // Canlı maçta oranlar geçici askıdaysa uydurma maç öncesi oran verme; varsa açık canlı oranı kullan, yoksa "Askıda" (0) döndür
   candidates.sort((a, b) => b.score - a.score);
   let fallbackPick;
   if (match.isLive) {
     const nextLine = liveTot + 0.5;
+    const liveOverOdd = Number(ou[`${nextLine}Ü`]) || 0;
     fallbackPick = {
       label: `${nextLine} Üst`,
-      odd: Number(ou[`${nextLine}Ü`]) || 1.45,
+      odd: liveOverOdd,
       rule: `OU_${String(nextLine).replace('.', '')}_U`,
       score: 58,
-      rationale: `Canlı ${lhLive}-${laLive} skoru dikkate alınarak mevcut skorun bir üst gol barajı (${nextLine} Üst) seçildi.`
+      rationale: liveOverOdd > 0
+        ? `Canlı ${lhLive}-${laLive} skoruna göre güncel canlı oranıyla ${nextLine} Üst öne çıkıyor.`
+        : `Canlı ${lhLive}-${laLive} skoru dikkate alınarak ${nextLine} Üst önerildi (oran iddaa'da anlık askıda).`
     };
   } else {
     fallbackPick = {
@@ -714,25 +718,42 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({ ok: false, error: 'Kombine üretmek için en az 1 maç seçmelisin.' });
       }
 
-      const [learnedModel, iddaaPre, iddaaLive] = await Promise.all([
+      const [learnedModel, iddaaPre, iddaaLive, mkLiveRes] = await Promise.all([
         getLearnedModel(false),
         fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0', { headers: HDR }).then(r => r.json()).catch(() => null),
-        fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=1&version=0', { headers: HDR }).then(r => r.json()).catch(() => null)
+        fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=1&version=0', { headers: HDR }).then(r => r.json()).catch(() => null),
+        fetch(`https://www.mackolik.com/perform/p0/ajax/components/competition/livescores/json?sports[]=Soccer&matchDate=${dateStr}`, { headers: HDR }).then(r => r.json()).catch(() => null)
       ]);
 
       const iddaaPreMap = new Map();
       const iddaaLiveMap = new Map();
       for (const ev of (iddaaPre?.data?.events || [])) iddaaPreMap.set(Number(ev.i), ev);
       for (const ev of (iddaaLive?.data?.events || [])) iddaaLiveMap.set(Number(ev.i), ev);
+      const mkLiveByCode = new Map();
+      for (const mk of Object.values(mkLiveRes?.data?.matches || {})) {
+        if (mk.iddaaCode) mkLiveByCode.set(Number(mk.iddaaCode), mk);
+      }
 
-      // Her seçilen maç için ESPN derin özet (puan durumu + son 5 maç + oyuncu liderleri + ilk 11) + canlıysa Flashscore xG paralel çek
-      const results = await Promise.all(selected.map(async (m) => {
-        const code = Number(m.iddaaCode);
+      // Her seçilen maç için güncel canlı durum/skor + canlı iddaa oranları + ESPN derin özet + canlıysa Flashscore xG paralel çek
+      const results = await Promise.all(selected.map(async (rawM) => {
+        const code = Number(rawM.iddaaCode);
         const liveEv = iddaaLiveMap.get(code);
         const preEv = iddaaPreMap.get(code);
-        const ev = m.isLive ? (liveEv || preEv) : (preEv || liveEv);
-        const isLiveUsed = Boolean(m.isLive && liveEv);
-        const markets = ev ? extractAllMarkets(ev.m, isLiveUsed) : { ms: {}, cs: {}, ou: {}, kg: {}, combo: {}, teamGoals: {} };
+        const mkNow = mkLiveByCode.get(code);
+
+        // Maç şu an canlıysa (Mackolik veya iddaaLive'da canlıysa) kesinlikle canlı moduna geç ve ASLA maç öncesi (preEv) oranını kullanma!
+        const actuallyLive = Boolean(rawM.isLive || liveEv || (mkNow && mkNow.state === 'live'));
+        const m = {
+          ...rawM,
+          isLive: actuallyLive,
+          liveScore: actuallyLive
+            ? (mkNow ? { home: Number(mkNow.score?.home ?? 0), away: Number(mkNow.score?.away ?? 0) } : (rawM.liveScore || { home: 0, away: 0 }))
+            : null
+        };
+
+        const markets = actuallyLive
+          ? (liveEv ? extractAllMarkets(liveEv.m, true) : { ms: {}, cs: {}, ou: {}, kg: {}, combo: {}, teamGoals: {} })
+          : (preEv ? extractAllMarkets(preEv.m, false) : { ms: {}, cs: {}, ou: {}, kg: {}, combo: {}, teamGoals: {} });
 
         const [espnSum, leagueEntries, fsLive] = await Promise.all([
           (m.espnId && m.espnLeague)

@@ -1923,7 +1923,7 @@
                     <strong class="tb-pick-main">${it.pick.label}</strong>
                     ${legsChips}
                   </div>
-                  <span class="tb-pick-odd mono">${it.pick.isEstimated ? '~' : ''}${Number(it.pick.odd).toFixed(2)}</span>
+                  <span class="tb-pick-odd mono">${Number(it.pick.odd) > 1.01 ? `${it.pick.isEstimated ? '~' : ''}${Number(it.pick.odd).toFixed(2)}` : 'Askıda'}</span>
                 </div>
                 ${it.alternative ? `<div class="tb-alt-line">${it.isMultiCombo ? 'Yasal tek tercih:' : 'Alternatif:'} <strong>${it.alternative.label}</strong> (<span class="mono">${Number(it.alternative.odd).toFixed(2)}</span>) · Beklenen gol: <span class="mono">${it.expectedGoals}</span></div>` : ''}
                 ${extraComboHint}

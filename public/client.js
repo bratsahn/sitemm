@@ -454,9 +454,14 @@
   }
 
   // ==================== FAVORİ YILDIZLAMA & BİLDİRİM MOTORU ====================
-  const FAV_IDS_KEY = 'iddaa_favorites_v1';
-  const FAV_CUSTOM_KEY = 'iddaa_favorite_custom_v1';
+  // Günlük anahtar kullan ki önceki günün biten maçları ertesi gün "Favorilerim (3)" hayalet sayısı bırakmasın
+  const FAV_IDS_KEY = `iddaa_favorites_${TODAY_STR}`;
+  const FAV_CUSTOM_KEY = `iddaa_favorite_custom_${TODAY_STR}`;
   const NOTIF_PROMPTED_KEY = 'iddaa_notif_prompted_v1';
+  try {
+    localStorage.removeItem('iddaa_favorites_v1');
+    localStorage.removeItem('iddaa_favorite_custom_v1');
+  } catch {}
 
   let swRegistration = null;
   if ('serviceWorker' in navigator) {
@@ -2023,7 +2028,8 @@
     }
     const tabFav = document.getElementById('tabFav');
     if (tabFav) {
-      tabFav.textContent = `★ Favorilerim (${favoriteIds.size})`;
+      const visibleFavCount = MATCHES.filter(m => favoriteIds.has(m.id)).length;
+      tabFav.textContent = `★ Favorilerim (${visibleFavCount})`;
     }
   }
 
@@ -2106,7 +2112,6 @@
         favBannerHtml = `
           <div class="fav-status-bar">
             <span class="fav-status-text"><span class="live-dot"></span>Bildirimler bu cihazda aktif</span>
-            <button type="button" class="btn-link" data-test-notif="1">Test bildirimi gönder</button>
           </div>
         `;
       } else if (perm === 'denied') {

@@ -1,6 +1,7 @@
 // Tahmin Builder — Kullanıcının Seçtiği Maçlara Ağır Analizli Kombine Tahmin Motoru
 // Kaynaklar: iddaa.com (tüm piyasalar) + Mackolik + ESPN (Puan Durumu, Son 5 Maç, Golcü/Asist Oyuncu Liderleri, İlk 11) + Flashscore (Canlı xG/İstatistik)
 const { fetchEspnFallback, fetchFlashscoreFeed, fetchFlashscoreMatchStats } = require('../lib/providers');
+const { getLearnedModel, getLearnedScoreBoost } = require('../lib/learner');
 
 const HDR = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -390,7 +391,7 @@ function buildSameMatchCombo(match, markets, deep, expectedGoals, riskMode, fsLi
   };
 }
 
-function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle = 'legal') {
+function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle = 'legal', learnedModel = null) {
   const { ms, cs, ou, kg, combo, teamGoals } = markets;
   const candidates = [];
 
@@ -434,11 +435,12 @@ function buildDeepPickForMatch(match, markets, deep, fsLive, riskMode, betStyle 
       else modeAdj = -8;
     }
     const probScore = Math.round((1 / o) * 65);
+    const learnedBoost = getLearnedScoreBoost(learnedModel, rule, o, match.league);
     candidates.push({
       label,
       odd: o,
       rule,
-      score: Math.min(96, Math.max(25, Math.round(probScore + baseScore + modeAdj))),
+      score: Math.min(96, Math.max(25, Math.round(probScore + baseScore + modeAdj + learnedBoost))),
       rationale
     });
   };
@@ -676,7 +678,8 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({ ok: false, error: 'Kombine üretmek için en az 1 maç seçmelisin.' });
       }
 
-      const [iddaaPre, iddaaLive] = await Promise.all([
+      const [learnedModel, iddaaPre, iddaaLive] = await Promise.all([
+        getLearnedModel(false),
         fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0', { headers: HDR }).then(r => r.json()).catch(() => null),
         fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=1&version=0', { headers: HDR }).then(r => r.json()).catch(() => null)
       ]);
@@ -706,7 +709,7 @@ module.exports = async function handler(req, res) {
         ]);
 
         const deep = parseEspnDeepContext(espnSum, leagueEntries, m.home, m.away);
-        return buildDeepPickForMatch(m, markets, deep, fsLive, riskMode, betStyle);
+        return buildDeepPickForMatch(m, markets, deep, fsLive, riskMode, betStyle, learnedModel);
       }));
 
       const totalOdd = Number(results.reduce((acc, r) => acc * (r.pick.odd || 1), 1).toFixed(2));

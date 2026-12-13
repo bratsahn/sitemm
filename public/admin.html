@@ -261,6 +261,7 @@
           <span id="dbStatusText">Redis bağlı · 10 sn otomatik yenileme</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnTrainModel" class="btn">Modeli şimdi eğit</button>
           <button id="btnScanNow" class="btn btn-primary">Bülteni şimdi tara</button>
           <button id="btnRefresh" class="btn">Yenile</button>
         </div>
@@ -298,6 +299,11 @@
           <h3>Son gönderilen bildirimler</h3>
           <div id="recentNotifs" class="feed-list"></div>
         </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:16px;">
+        <h3>Öğrenen model (öz-eğitim kalibrasyonu) <span id="modelMeta" class="feed-meta mono"></span></h3>
+        <div id="modelWeightsBox" class="kind-list"></div>
       </div>
 
       <div class="panel">
@@ -420,6 +426,30 @@
             `).join('');
           }
 
+          const lm = json.learnedModel;
+          const modelMetaEl = document.getElementById('modelMeta');
+          const modelBoxEl = document.getElementById('modelWeightsBox');
+          if (lm && lm.totalEvaluated > 0) {
+            const trTime = lm.trainedAt ? new Date(lm.trainedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '—';
+            modelMetaEl.textContent = `${lm.totalEvaluated} bahis · Genel %${lm.overallRate} · Son eğitim ${trTime}`;
+            const ruleEntries = Object.entries(lm.ruleWeights || {})
+              .sort((a, b) => b[1].rate - a[1].rate)
+              .slice(0, 10);
+            modelBoxEl.innerHTML = ruleEntries.map(([r, st]) => {
+              const adjSign = st.adj > 0 ? `+${st.adj}` : `${st.adj}`;
+              const adjColor = st.adj > 0 ? 'var(--accent)' : st.adj < 0 ? 'var(--danger)' : 'var(--text-2)';
+              return `
+                <div class="kind-row">
+                  <span><strong>${r}</strong> · <span class="mono">${st.w}/${st.t} (%${st.rate})</span></span>
+                  <strong class="mono" style="color:${adjColor}">Ağırlık ${adjSign}</strong>
+                </div>
+              `;
+            }).join('');
+          } else {
+            modelMetaEl.textContent = 'Henüz eğitilmedi';
+            modelBoxEl.innerHTML = '<div class="empty">Yukarıdan "Modeli şimdi eğit" butonuna basarak son 7 günün gerçek sonuçlarından öğrenmeyi başlatabilirsin.</div>';
+          }
+
           const days = json.weekDays || [];
           document.getElementById('weekTableBody').innerHTML = days.map(d => `
             <tr>
@@ -454,6 +484,19 @@
       });
 
       document.getElementById('btnRefresh').addEventListener('click', loadStats);
+      document.getElementById('btnTrainModel')?.addEventListener('click', async () => {
+        const btn = document.getElementById('btnTrainModel');
+        btn.textContent = 'Eğitiliyor...';
+        btn.disabled = true;
+        try {
+          await fetch('/api/learn?force=1&t=' + Date.now());
+          await loadStats();
+        } finally {
+          btn.textContent = 'Modeli şimdi eğit';
+          btn.disabled = false;
+        }
+      });
+
       document.getElementById('btnScanNow').addEventListener('click', async () => {
         const btn = document.getElementById('btnScanNow');
         btn.textContent = 'Taranıyor...';

@@ -379,6 +379,7 @@ function buildAutoCoupons(preMatches) {
 }
 
 const { isPersistentConfigured, getDayStore, saveDayStore } = require('../lib/store');
+const { getLearnedModel, getLearnedScoreBoost } = require('../lib/learner');
 
 module.exports = async function handler(req, res) {
   try {
@@ -405,8 +406,9 @@ module.exports = async function handler(req, res) {
       'Referer': 'https://www.mackolik.com/'
     };
 
-    const [savedDay, iddaaPreRes, iddaaLiveRes, mkRes, standingsMap] = await Promise.all([
+    const [savedDay, learnedModel, iddaaPreRes, iddaaLiveRes, mkRes, standingsMap] = await Promise.all([
       getDayStore(dateStr),
+      getLearnedModel(true),
       fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0', { headers: hdr }).then(r => r.json()).catch(() => null),
       fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=1&version=0', { headers: hdr }).then(r => r.json()).catch(() => null),
       fetch(`https://www.mackolik.com/perform/p0/ajax/components/competition/livescores/json?sports[]=Soccer&matchDate=${dateStr}`, { headers: hdr }).then(r => r.json()).catch(() => null),
@@ -446,10 +448,18 @@ module.exports = async function handler(req, res) {
       const homeName = mk.homeTeam?.name || ev.hn;
       const awayName = mk.awayTeam?.name || ev.an;
       const { picks, score, comment } = buildLivePicksAndComment(homeName, awayName, compName, mk, liveOdds);
-      if (picks.length === 0 || score < 38) continue;
+      if (picks.length === 0) continue;
+
+      // Öğrenen model kalibrasyonu: geçmişte tutturma oranı yüksek piyasaları öne al, zayıf olanları ele
+      const primaryLive = picks.find(p => p.primary) || picks[0];
+      const liveRuleStat = learnedModel?.ruleWeights?.[primaryLive.rule];
+      if (liveRuleStat && liveRuleStat.t >= 8 && liveRuleStat.rate < 40) continue;
+      const learnedAdj = getLearnedScoreBoost(learnedModel, primaryLive.rule, primaryLive.odd, compName);
+      const calibratedLiveScore = score + learnedAdj;
+      if (calibratedLiveScore < 41) continue;
 
       liveCandidates.push({
-        _score: lw + score,
+        _score: lw + calibratedLiveScore,
         id: 200000 + Number(ev.i),
         iddaaCode: Number(ev.i),
         league: `${countryName ? countryName + ' · ' : ''}${compName}`,
@@ -506,11 +516,18 @@ module.exports = async function handler(req, res) {
       }
 
       const { picks, score, comment, standingsStr } = buildSmartPicksAndComment(homeName, awayName, compName, odds, hSt, aSt);
-      if (picks.length === 0 || score < 35) continue;
+      if (picks.length === 0) continue;
+
+      const primaryPre = picks.find(p => p.primary) || picks[0];
+      const preRuleStat = learnedModel?.ruleWeights?.[primaryPre.rule];
+      if (preRuleStat && preRuleStat.t >= 8 && preRuleStat.rate < 40) continue;
+      const preAdj = getLearnedScoreBoost(learnedModel, primaryPre.rule, primaryPre.odd, compName);
+      const calibratedPreScore = score + preAdj;
+      if (calibratedPreScore < 37) continue;
 
       const leagueKey = detectLeagueKey(compName, countryName);
       candidates.push({
-        _score: meta.weight + score,
+        _score: meta.weight + calibratedPreScore,
         id: 100000 + Number(ev.i),
         iddaaCode: Number(ev.i),
         league: compName,
